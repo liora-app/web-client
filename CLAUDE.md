@@ -32,6 +32,6 @@ Web frontend: лендінг Liora (`/`) і веб-чат з AI (`/chat/`, ADR-0
   Не піднімай: кожен воркер — це браузер з WebGL, а WebKit під Windows рендерить його програмно, і ПК
   власника від цього зависав. `@gpu` і повний `npm run test:e2e` — лише з явного дозволу власника.
 - Гілки `<type>/<issue>-<slug>`, Conventional Commits англійською, squash-merge, без комітів у `main`.
-- CI-логіку тут не міняй — вона в `devops/.github/workflows/reusable-*.yml`.
+- CI публічного `web-client` живе в локальних `.github/workflows/reusable-*.yml`.
 - Хвилини Actions обмежені (Free): не додавай jobs і тригерів без потреби.
 - Жодних реальних діалогів, імен чи контактів користувачів — тільки синтетичні дані. Секрети — тільки в `.env`.

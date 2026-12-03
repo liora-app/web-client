@@ -11,6 +11,8 @@ on:
       - "docs/**"
       - "**/*.md"
       - ".github/ISSUE_TEMPLATE/**"
+      - ".github/workflows/**"
+      - "scripts/ci-e2e.sh"
   workflow_dispatch:
 
 permissions:

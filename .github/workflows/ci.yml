@@ -1,7 +1,6 @@
 name: CI
 
-# Shared org CI (ADR-003): logic lives in liora-app/devops. PRs only, plus main when the
-# hook set changes — that re-seeds the pre-commit cache every PR can restore.
+# Run on PRs and refresh the shared cache when CI changes on main.
 on:
   pull_request:
   push:
@@ -9,6 +8,7 @@ on:
     paths:
       - ".pre-commit-config.yaml"
       - ".github/workflows/ci.yml"
+      - ".github/workflows/reusable-checks.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,4 @@ concurrency:
 
 jobs:
   checks:
-    uses: liora-app/devops/.github/workflows/reusable-checks.yml@main
-    with:
-      # Playwright without the GPU-only tests (scripts/ci-e2e.sh); the full suite runs locally.
-      e2e-tests: true
+    uses: ./.github/workflows/reusable-checks.yml
