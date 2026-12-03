@@ -4224,6 +4224,33 @@ html[data-kb] .composer__keys {
   color: var(--color-text-soft);
 }
 
+.person-share {
+  max-width: 38rem;
+  min-width: 0;
+}
+
+.person-share__body {
+  display: grid;
+  gap: 0.85rem;
+  padding-block: 1rem;
+}
+
+.person-share select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.person-share button {
+  justify-self: start;
+}
+
+.journal__recurrence {
+  margin-block: 1.5rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--color-line);
+}
+
 @media (max-width: 47.99em) {
   .review__actions {
     flex-direction: column;

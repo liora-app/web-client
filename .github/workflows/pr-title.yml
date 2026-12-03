@@ -1,9 +1,10 @@
 name: PR title
 
-# No `synchronize`: the title does not change on push, and every run is a billed minute.
+# Public repositories validate titles on regular PR events, including each new revision.
+# The shared workflow only reads PR metadata and never checks out or runs PR code.
 on:
-  pull_request_target:
-    types: [opened, edited, reopened]
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
 
 permissions:
   pull-requests: read

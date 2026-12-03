@@ -27,6 +27,30 @@ export const FALLBACK_TZ = 'Europe/Kyiv'
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 const DAY_MS = 86_400_000
 
+/** Three consecutive calendar weeks in already loaded records, with no network or storage. */
+export function recurringThemes(entries: readonly Readonly<{ day: string; themes: readonly string[] }>[], monday: string): string[] {
+  const anchor = Date.parse(`${monday}T00:00:00Z`)
+  if (!ISO_DAY.test(monday) || !Number.isFinite(anchor) || new Date(anchor).toISOString().slice(0, 10) !== monday || new Date(anchor).getUTCDay() !== 1) return []
+  const start = shiftDay(monday, -14)
+  const end = shiftDay(monday, 7)
+  if (start === null || end === null) return []
+  const themes = new Map<string, { name: string; weeks: Set<number> }>()
+  for (const entry of entries) {
+    if (!ISO_DAY.test(entry.day) || entry.day < start || entry.day >= end) continue
+    const day = Date.parse(`${entry.day}T00:00:00Z`)
+    if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== entry.day) continue
+    const week = Math.floor((day - Date.parse(`${start}T00:00:00Z`)) / (7 * DAY_MS))
+    for (const name of entry.themes) {
+      const key = normalize(name)
+      if (key === '') continue
+      const found = themes.get(key) ?? { name: name.trim(), weeks: new Set<number>() }
+      found.weeks.add(week)
+      themes.set(key, found)
+    }
+  }
+  return [...themes.values()].filter((theme) => theme.weeks.size === 3).map((theme) => theme.name)
+}
+
 /** 'YYYY-MM-DD' moved by `days`: calendar arithmetic in UTC, so no zone and no clock moves it. */
 export function shiftDay(day: string, days: number): string | null {
   const m = ISO_DAY.exec(day)

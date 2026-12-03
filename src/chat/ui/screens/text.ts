@@ -132,10 +132,22 @@ export function savedScreen(): Screen {
       byEl('saved-bullets', root).replaceChildren()
       setText(byEl('saved-tags', root), '')
       setText(byEl('saved-keep-text', root), '')
+      byEl('share-choice', root).replaceChildren()
+      setText(byEl('share-status', root), '')
+      byEl<HTMLDetailsElement>('share-picker', root).open = false
     },
     render(model, entered) {
       if (!entered) return
       const { summary } = model.state as On<'saved'>
+      const choices = byEl<HTMLSelectElement>('share-choice', root)
+      choices.replaceChildren()
+      summary.bullets.forEach((bullet, i) => {
+        const option = document.createElement('option')
+        option.value = String(i)
+        option.textContent = maskPausedLineInline(bullet)
+        choices.append(option)
+      })
+      show(byEl('share-picker', root), summary.bullets.length > 0)
       setText(byEl('saved-date', root), longDateTime(summary.created_at))
       // The record as saved; the AI drafted it, so the paused number is masked here too.
       setText(byEl('saved-title', root), maskPausedLineInline(summary.title))
@@ -172,6 +184,11 @@ export function endedScreen(): Screen {
   const none = byEl('ended-none', root)
   const maybe = byEl('ended-maybe', root)
   return {
+    leave() {
+      setText(byEl('share-status', root), '')
+      byEl<HTMLDetailsElement>('share-picker', root).open = false
+      byEl<HTMLSelectElement>('share-choice', root).selectedIndex = 0
+    },
     render(model) {
       const maybeSaved = model.ctx.maybeSaved
       show(none, !maybeSaved)

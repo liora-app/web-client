@@ -8,7 +8,7 @@
 // records, the search and the week out of the hidden section.
 
 import { maskPausedLineInline } from '../../core/helplines'
-import { shiftDay, type EntryForm } from '../../core/journal'
+import { recurringThemes, shiftDay, type EntryForm } from '../../core/journal'
 import { MAX_BULLETS } from '../../core/limits'
 import { journalBusy, revisitOffered, type Action, type JournalState, type Model } from '../../core/state'
 import type { SummaryOut } from '../../core/types'
@@ -402,6 +402,24 @@ export function journalScreen(dispatch: (action: Action) => void, say: (text: st
       renderWeek(state, empty)
       show(el('journal-tools'), !empty)
       renderThemes(state, empty)
+      const recurring = el('journal-recurrence')
+      const monday = state.week.current
+      let names: string[] = []
+      if (monday !== null && state.list !== null && !state.loading && !state.failed && state.q === '' && state.tag === null) {
+        const formatter = new Intl.DateTimeFormat('en-CA', {
+          timeZone: state.week.review.status === 'ok' ? state.week.review.value.tz : (state.tz ?? 'Europe/Kyiv'),
+          year: 'numeric', month: '2-digit', day: '2-digit',
+        })
+        const entries = state.list.items.map((item) => {
+          const date = new Date(item.created_at)
+          const parts = Number.isFinite(date.getTime()) ? formatter.formatToParts(date) : []
+          const part = (kind: string) => parts.find((p) => p.type === kind)?.value ?? ''
+          return { day: `${part('year')}-${part('month')}-${part('day')}`, themes: item.tags.map((tag) => tag.name) }
+        })
+        names = recurringThemes(entries, monday)
+      }
+      setText(el('journal-recurring-themes'), names.map(maskPausedLineInline).join(' · '))
+      show(recurring, names.length > 0)
 
       const nothing = state.list !== null && state.list.items.length === 0 && !state.loading && !state.failed
       setText(el('journal-status'), statusText(state, nothing ? (empty ? JOURNAL_EMPTY : journalNothing(state.q)) : ''))
@@ -461,6 +479,8 @@ export function journalScreen(dispatch: (action: Action) => void, say: (text: st
       list.replaceChildren()
       themes.replaceChildren()
       themeKey = ''
+      setText(el('journal-recurring-themes'), '')
+      show(el('journal-recurrence'), false)
       search.value = ''
       for (const name of ['week-count', 'week-themes', 'week-status', 'journal-status']) setText(el(name), '')
     },
