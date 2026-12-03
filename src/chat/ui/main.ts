@@ -33,6 +33,7 @@ import { initKeyboard } from './keyboard'
 import { createLeaveGuard } from './leave-guard'
 import { createView, type View } from './render'
 import { createStore } from './store'
+import { shareWithPerson } from './share'
 
 // The hosted chat occupies its own origin's root. In the local build the landing is alongside it.
 const homeLinks = document.querySelectorAll<HTMLAnchorElement>('a[data-chat-home]')
@@ -162,6 +163,9 @@ function act(name: string, target: HTMLElement, event: Event): void {
   if (view.journal.act(name, target)) return
   if (view.tools.act(name, target)) return
   switch (name) {
+    case 'share-person':
+      void shareWithPerson(target, state)
+      return
     case 'leave-home':
       // Something would be lost: ask first (spec §3.12, §7.7); otherwise the link just works. A
       // record's unsaved edit first: the conversation's own question may follow.
