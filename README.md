@@ -5,6 +5,11 @@
 Частина організації [`liora-app`](https://github.com/liora-app). Карта всіх репо, процес і рішення —
 у [devops](https://github.com/liora-app/devops).
 
+Поточний домен: https://liora-web-sigma.vercel.app/; чат — https://liora-web-sigma.vercel.app/chat/.
+Обидві сторінки працюють на одному origin. Внутрішні переходи використовують відносні шляхи,
+щоб локальна збірка й preview не переводили людину на production. API залишається same-origin
+`/api/v1`; його маршрутизація, серверні дозволені origins і OAuth налаштовуються окремо від статичної збірки.
+
 ## Статус
 
 Лендінг — [ADR-006](https://github.com/liora-app/devops/blob/main/docs/adr/ADR-006-web-landing.md) (Proposed):
@@ -201,4 +206,4 @@ public/og.jpg         картинка для прев'ю посилань (1200
   На хості `docker compose up -d --build web-client` збирає `Dockerfile` цього репо; edge-Caddy віддає
   лендінг на `/` і чат на `/chat/`, `/api/*` іде на `server` (ADR-006, ADR-007). Ручний передеплой `main`:
   `gh workflow run deploy-dispatch.yml -R liora-app/web-client`. Після деплою —
-  `E2E_BASE_URL=https://tryliora.duckdns.org npx playwright test --project=desktop --project=mobile`.
+  `E2E_BASE_URL=https://liora-web-sigma.vercel.app npx playwright test --project=desktop --project=mobile`.

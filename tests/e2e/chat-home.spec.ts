@@ -2,28 +2,28 @@ import { expect, test } from '@playwright/test'
 import { answered, MockApi, send } from './chat-fixtures'
 import { NO_WEBGL2 } from './helpers'
 
-const APP = 'https://app.tryliora.duckdns.org/'
-const LANDING = 'https://tryliora.duckdns.org/'
+const LANDING = 'https://liora-web-sigma.vercel.app/'
+const APP = new URL('/chat/', LANDING).href
 
 test('the hosted chat logo reaches the landing both directly and after confirming exit', async ({ page, baseURL }) => {
   const api = new MockApi()
   await page.addInitScript(NO_WEBGL2)
-  await page.route(`${APP}**`, async (route) => {
+  await page.route(`${LANDING}**`, async (route) => {
     const request = new URL(route.request().url())
     if (request.pathname.startsWith('/api/v1/')) return api.handle(route)
 
-    // Reproduce the public routing on the local build. On the app host, / serves /chat/index.html.
+    // Serve the local build at the production origin; / and /chat/ share the same host.
     const asset = new URL(baseURL!)
-    asset.pathname = request.pathname === '/' ? '/chat/' : request.pathname
+    asset.pathname = request.pathname
     asset.search = request.search
     await route.fulfill({ response: await route.fetch({ url: asset.href }) })
   })
-  await page.route(LANDING, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Liora</h1>' }))
 
   const logo = page.locator('.chat-header .brand')
   await page.goto(APP)
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'chat')
-  await expect(logo).toHaveAttribute('href', LANDING)
+  await expect(logo).toHaveAttribute('href', '/')
+  expect(await page.locator('[data-chat-home]').evaluateAll(links => links.every(link => link.getAttribute('href') === '/'))).toBe(true)
   await logo.click()
   await expect(page).toHaveURL(LANDING)
 

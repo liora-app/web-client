@@ -35,10 +35,8 @@ import { createView, type View } from './render'
 import { createStore } from './store'
 import { shareWithPerson } from './share'
 
-// The hosted chat occupies its own origin's root. In the local build the landing is alongside it.
-const homeLinks = document.querySelectorAll<HTMLAnchorElement>('a[data-chat-home]')
-const homeHref = window.location.origin === 'https://app.tryliora.duckdns.org' ? (homeLinks[0]?.href ?? '/') : '/'
-for (const link of homeLinks) link.href = homeHref
+// Landing and chat share one origin in production, previews and local builds.
+const homeHref = '/'
 
 // The theme and the sky preset are on <html> before the first frame (public/theme-init.js); these
 // wire their controls and keep the page in step with a new choice.
