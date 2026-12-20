@@ -3313,7 +3313,6 @@ html[data-motion='on'] :is(.composer__send, .composer__tools):active {
 }
 
 .composer__presence .presence {
-  --slot: 3.1rem;
   position: static;
   translate: none;
 }
@@ -3510,10 +3509,8 @@ html[data-motion='on'] .composer__send svg {
   font-variant-numeric: tabular-nums;
 }
 
-/* At 320 px the line breaks at a «·» anyway: ⓘ stays beside it, not alone on a third line. The
-   empty field keeps one line too: its placeholder a size smaller and 4 px more room each side (the
-   buttons' circles leave air around their icons), or «Пишіть, як думаєте…» wraps beside a classic
-   scrollbar and the empty field opens two lines tall. What is typed keeps its 17 px. */
+/* At 320 px keep the prompt on one line beside the mascot, with both 44 px
+   buttons and the 17 px draft intact. Keep ⓘ beside the disclosure. */
 @media (max-width: 22.5em) {
   .composer__meta {
     flex-wrap: nowrap;
@@ -3523,13 +3520,22 @@ html[data-motion='on'] .composer__send svg {
     min-width: 0;
   }
 
-  /* (0,2,0): over the phone's padding further down. */
-  .composer__field .composer__input {
-    padding-inline: 52px;
+  .composer__field {
+    margin-inline: -0.5rem;
+  }
+
+  .composer__presence {
+    --slot: 2rem;
+    inset-inline-end: 49px;
+    bottom: 10px;
+  }
+
+  .screen--chat .composer__field .composer__input {
+    padding-inline-end: calc(49px + 2rem + 4px);
   }
 
   .composer__input::placeholder {
-    font-size: 1rem;
+    font-size: 0.9375rem;
   }
 }
 
