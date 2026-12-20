@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { centre, cutOffAtEdges } from './helpers'
 
-// Counts AudioContexts the page creates: «Звук» must not touch audio before it is pressed.
+// Music has been removed: no visit or animation control may create an AudioContext.
 const COUNT_AUDIO = `(() => {
   window.__audioContexts = 0;
   const Original = window.AudioContext;
@@ -28,7 +28,7 @@ test.describe('header', () => {
     await expect(page.locator('[data-menu-open]')).toBeHidden()
   })
 
-  test('wide screens lead to the chat: «Розмова з AI» after the motion and sound control', async ({ page }, testInfo) => {
+  test('wide screens lead to the chat: «Розмова з AI» after the motion control', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'the 1440 px layout')
     await page.goto('/')
     const cta = page.getByRole('banner').getByRole('link', { name: 'Розмова з AI', exact: true })
@@ -46,7 +46,7 @@ test.describe('header', () => {
     await page.evaluate(() => document.fonts.ready)
     await expect(page.locator('.site-header__cta')).toBeVisible()
     expect(await cutOffAtEdges(page)).toEqual([])
-    // Left to right without overlaps: wordmark, sections, «Якщо важко», motion and sound, «Вигляд», the chat.
+    // Left to right without overlaps: wordmark, sections, «Якщо важко», motion, «Вигляд», the chat.
     const boxes = await page
       .locator('.site-header .brand, .site-nav, .site-header .help-link, .site-header .media, .site-header .theme-toggle, .site-header__cta')
       .evaluateAll((items) => items.map((item) => item.getBoundingClientRect()).map(({ left, right }) => ({ left, right })))
@@ -65,18 +65,17 @@ test.describe('header', () => {
     expect(Math.round(link!.width)).toBe(Math.round(list!.width))
   })
 
-  test('motion and sound share one control, each button named and explained on hover', async ({ page, browserName }) => {
-    test.skip(browserName !== 'chromium', 'Web Audio (and with it «Звук») is checked in Chromium')
+  test('animation control stays named and explained without a music button', async ({ page }) => {
     await page.goto('/')
-    const media = page.getByRole('group', { name: 'Анімація і звук' })
+    const media = page.getByRole('group', { name: 'Анімація' })
     await expect(media).toBeVisible()
-    await expect(media.getByRole('button')).toHaveCount(2)
-    const sound = media.locator('[data-sound-toggle]')
-    await expect(sound).toHaveAccessibleName('Звук')
-    await sound.hover()
+    await expect(media.getByRole('button')).toHaveCount(1)
+    const motion = media.locator('[data-motion-toggle]')
+    await expect(motion).toHaveAccessibleName('Пауза анімації')
+    await motion.hover()
     await expect
-      .poll(() => sound.evaluate((button) => getComputedStyle(button, '::after').content))
-      .toBe('"Увімкнути звук"')
+      .poll(() => motion.evaluate((button) => getComputedStyle(button, '::after').content))
+      .toBe('"Пауза анімації"')
   })
 
   test('the menu lists every chapter, closes with Esc and gives focus back', async ({ page, isMobile }) => {
@@ -172,7 +171,7 @@ test.describe('header', () => {
     await page.goto('/')
     await page.evaluate(() => document.fonts.ready)
     await expect(page.locator('.theme-toggle')).toBeVisible()
-    for (const selector of ['.brand', '.help-link', '.motion-toggle', '.sound-toggle', '.theme-toggle', '[data-menu-open]']) {
+    for (const selector of ['.brand', '.help-link', '.motion-toggle', '.theme-toggle', '[data-menu-open]']) {
       const box = await page.locator(selector).first().boundingBox()
       expect(box, selector).not.toBeNull()
       expect((box?.x ?? 0) + (box?.width ?? 0), selector).toBeLessThanOrEqual(320)
@@ -192,46 +191,17 @@ test.describe('header', () => {
   })
 })
 
-test.describe('sound', () => {
-  test.skip(({ browserName }) => browserName !== 'chromium', 'Web Audio is checked in Chromium')
-
-  const pressSound = (page: Page): Promise<void> => page.locator('[data-sound-toggle]').click()
-
-  test('sound is off until pressed: no audio before the click, nothing remembered after a reload', async ({ page }) => {
-    await page.addInitScript(COUNT_AUDIO)
-    await page.goto('/')
-    const html = page.locator('html')
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await page.waitForTimeout(500)
-    await page.evaluate(() => window.scrollTo(0, 0))
-    expect(await audioContexts(page)).toBe(0)
-    await expect(html).toHaveAttribute('data-sound', 'off')
-
-    await pressSound(page)
-    await expect(html).toHaveAttribute('data-sound', 'on')
-    expect(await audioContexts(page)).toBe(1)
-    await expect(page.locator('[data-sound-toggle]')).toHaveAttribute('aria-pressed', 'true')
-
-    await page.reload()
-    await expect(html).toHaveAttribute('data-sound', 'off')
-    await expect(page.locator('[data-sound-toggle]')).toHaveAttribute('aria-pressed', 'false')
-    expect(await audioContexts(page)).toBe(0)
+test('music is absent and animation controls never start audio', async ({ page }) => {
+  await page.addInitScript(COUNT_AUDIO)
+  const audioFiles: string[] = []
+  page.on('request', request => {
+    if (/sound-engine|\.(?:mp3|ogg|wav)(?:\?|$)/.test(request.url())) audioFiles.push(request.url())
   })
-
-  test('sound goes quiet by the crisis contacts and on pause, then comes back', async ({ page }) => {
-    await page.goto('/')
-    const html = page.locator('html')
-    await pressSound(page)
-    await expect(html).toHaveAttribute('data-sound', 'on')
-
-    await centre(page, '#safety')
-    await expect(html).toHaveAttribute('data-sound', 'muted')
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-    await expect(html).toHaveAttribute('data-sound', 'on')
-
-    await page.locator('[data-motion-toggle]').click()
-    await expect(html).toHaveAttribute('data-sound', 'muted')
-    await page.locator('[data-motion-toggle]').click()
-    await expect(html).toHaveAttribute('data-sound', 'on')
-  })
+  await page.goto('/')
+  await expect(page.locator('[data-sound-toggle]')).toHaveCount(0)
+  await page.locator('[data-motion-toggle]').click()
+  await page.locator('[data-motion-toggle]').click()
+  await centre(page, '#safety')
+  expect(await audioContexts(page)).toBe(0)
+  expect(audioFiles).toEqual([])
 })

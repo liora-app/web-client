@@ -50,7 +50,7 @@ test.describe('«Вигляд» on the landing', () => {
       window.addEventListener('liora:theme', (event) => heard.push(String((event as CustomEvent).detail)))
     })
     await expect(toggle(page)).toBeVisible()
-    // Outside the motion-and-sound group, a menu button with the choice in its name.
+    // Outside the motion group, a menu button with the choice in its name.
     await expect(page.locator('.media [data-theme-toggle]')).toHaveCount(0)
     await expect(toggle(page)).toHaveAttribute('aria-haspopup', 'menu')
     await expect(toggle(page)).toHaveAccessibleName('Вигляд: як у системі')
@@ -216,7 +216,7 @@ test.describe('«Вигляд» on the landing', () => {
 test.describe('the light theme without WebGL', () => {
   test.use({ colorScheme: 'light' })
 
-  test('shows the original light mascot and never shows (nor loads) the dark stills', async ({ page }) => {
+  test('shows the light mascot, portrait and final wave, then switches both stills to night', async ({ page }) => {
     const problems = watchConsole(page)
     const stills: string[] = []
     page.on('request', (request) => {
@@ -228,21 +228,15 @@ test.describe('the light theme without WebGL', () => {
     expect(await rootBg(page)).toBe(DAY)
     await expect(page.locator('.hero .mascot__art--light')).toBeVisible()
     await expect(page.locator('.hero .mascot__art--dark')).toBeHidden()
-    // The remaining decorative scenes use CSS drawings in the light theme.
-    const art = await page.evaluate(() =>
-      (
-        [
-          // ADR-013: the conversation drawing and the diary's map are gone with their holders.
-          ['.final__art', '::before'],
-          ['.mind__still', null],
-        ] as const
-      ).map(([selector, pseudo]) => [selector + (pseudo ?? ''), getComputedStyle(document.querySelector(selector)!, pseudo).backgroundImage]),
-    )
-    for (const [holder, image] of art) {
-      expect(image, holder).not.toMatch(STILL)
-      expect(image, holder).toMatch(/gradient\(/)
-    }
-    // Down the whole page and back: nothing lazy brings a still in either.
+    const face = page.locator('.mind__still')
+    await expect(face).toHaveCSS('background-image', /portrait(-mobile)?-still\.png/)
+    await expect(face).toHaveCSS('filter', /invert\(1\)/)
+    const finalArt = () => page.locator('.final__art').evaluate((art) => {
+      const style = getComputedStyle(art, '::before')
+      return { image: style.backgroundImage, filter: style.filter }
+    })
+    expect((await finalArt()).image).toContain('/field-still.png')
+    expect((await finalArt()).filter).toContain('invert(1)')
     await page.evaluate(async () => {
       for (let y = 0; y < document.documentElement.scrollHeight; y += window.innerHeight) {
         window.scrollTo({ top: y, behavior: 'instant' })
@@ -250,11 +244,14 @@ test.describe('the light theme without WebGL', () => {
       }
     })
     await page.waitForLoadState('networkidle')
-    expect(stills).toEqual([])
+    expect(stills).toContain('/field-still.png')
+    expect(stills.some((image) => /\/portrait(-mobile)?-still\.png$/.test(image))).toBe(true)
     expect(problems).toEqual([])
 
     // The dark theme keeps its stills: the night's art is the rendered one.
     await choose(page, 'Темна')
+    await expect(face).toHaveCSS('filter', 'none')
+    expect((await finalArt()).filter).toBe('none')
     await expect
       .poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.mind__still')!).backgroundImage))
       .toMatch(/portrait(-mobile)?-still\.png/)

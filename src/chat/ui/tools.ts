@@ -4,7 +4,7 @@
 //
 // - Nothing is stored or sent. The minute's clock and the grounding step live here only while the
 //   dialog is open and start over on every opening; a mood word goes to the state (mood/pick) and,
-//   only on «Додати до розмови», into the message field — the person decides whether to send it.
+//   on «Готово» in chat, above the field — the person decides whether to send it.
 // - The crisis closes every tool in the frame it comes (reduce empties the overlays, dialogs.ts
 //   closes the dialog and calls close() synchronously): no timer of an exercise outlives it.
 // - Motion: the circle breathes only under html[data-motion='on'] without prefers-reduced-motion
@@ -22,7 +22,7 @@ import {
   type MoodQuadrant,
 } from '../core/selfhelp'
 import type { Composer } from './composer'
-import { BREATH_CLOSE, BREATH_DONE, BREATH_PHASE, BREATH_STOP, MOOD_TITLE, groundProgress, moodLine, moodSentence } from './copy'
+import { BREATH_CLOSE, BREATH_DONE, BREATH_PHASE, BREATH_STOP, MOOD_TITLE, groundProgress, moodLine } from './copy'
 import { refreshThemeColor } from '../../ui/theme'
 import { byEl, setAttr, setText, show } from './dom'
 
@@ -33,7 +33,7 @@ export type Tools = Readonly<{
   open(overlay: ToolOverlay, model: Model, overShelter: boolean): void
   /** Its dialog has closed (dialogs.ts, synchronously): its clock stops, its choices go. */
   close(kind: Kind): void
-  /** Every render: what follows the model — «А зараз?» on the end screens, «Додати до розмови»,
+  /** Every render: what follows the model — «А зараз?» on the end screens, the mood selection,
    *  the tools of «Якщо важко» (none in the crisis). */
   sync(model: Model): void
   /** A press on a tool's control; false when the name is not a tool's. */
@@ -175,11 +175,11 @@ export function createTools(dispatch: (action: Action) => void, composer: () => 
   const cells = Array.from(mood.querySelectorAll<HTMLElement>('[data-quadrant]'))
   const words = m('mood-words')
   // The chips, once, from the core's dictionary: a word the page shows is a word the state takes.
-  // One word of the cell's six: a radio group, like the cells (APG «Radio Group»).
+  // A quadrant filters the words. Checked words survive switching quadrants.
   for (const quadrant of MOOD_QUADRANTS) {
     const group = document.createElement('div')
     group.className = 'mood__group'
-    group.setAttribute('role', 'radiogroup')
+    group.setAttribute('role', 'group')
     group.dataset.group = quadrant
     const label = cells.find((cell) => cell.dataset.quadrant === quadrant)?.textContent?.trim() ?? ''
     group.setAttribute('aria-label', label)
@@ -190,19 +190,18 @@ export function createTools(dispatch: (action: Action) => void, composer: () => 
       chip.className = 'mood__word'
       chip.dataset.act = 'mood-word'
       chip.dataset.word = word
-      chip.setAttribute('role', 'radio')
+      chip.setAttribute('role', 'checkbox')
       chip.setAttribute('aria-checked', 'false')
-      chip.tabIndex = -1
       chip.textContent = word
       group.append(chip)
     }
     words.append(group)
   }
   let quadrant: MoodQuadrant | null = null
-  let word: string | null = null
+  const picked = new Set<string>()
   let when: MoodWhen = 'before'
 
-  /** «Додати до розмови»: only where the field is there to take the words. */
+  /** A check-in after the conversation stays local. */
   const canAdd = (model: Model | null): boolean => {
     if (model === null || model.state.s !== 'chat' || when !== 'before') return false
     const field = composer().element
@@ -221,26 +220,31 @@ export function createTools(dispatch: (action: Action) => void, composer: () => 
 
   const moodRender = (): void => {
     setText(m('mood-title'), MOOD_TITLE[when])
+    setText(m('mood-hint'), canAdd(last)
+      ? 'Можна обрати кілька станів. «Готово» додасть їх до наступного повідомлення.'
+      : 'Можна обрати кілька станів.')
     rove(cells, (cell) => cell.dataset.quadrant === quadrant)
     for (const group of Array.from(words.querySelectorAll<HTMLElement>('.mood__group'))) {
       show(group, group.dataset.group === quadrant)
-      rove(Array.from(group.querySelectorAll<HTMLElement>('.mood__word')), (chip) => chip.dataset.word === word)
+      for (const chip of group.querySelectorAll<HTMLElement>('.mood__word')) {
+        setAttr(chip, 'aria-checked', String(picked.has(chip.dataset.word!)))
+      }
     }
-    show(m('mood-actions'), word !== null)
-    show(m('mood-add'), word !== null && canAdd(last))
+    const selection = m('mood-selection')
+    setText(selection, [...picked].join(' · '))
+    show(selection, picked.size > 0)
+    show(m('mood-actions'), picked.size > 0)
   }
 
-  /** A cell: another one takes the choice and lets the word go; the chosen one again keeps both
-   *  (a radio is not a toggle). */
   const chooseQuadrant = (next: string | undefined): void => {
     if (next === undefined || !(MOOD_QUADRANTS as readonly string[]).includes(next)) return
-    if (next !== quadrant) word = null
     quadrant = next as MoodQuadrant
     moodRender()
   }
 
   const chooseWord = (next: string | undefined): void => {
-    if (next !== undefined && isMoodWord(next)) word = next
+    if (next === undefined || !isMoodWord(next)) return
+    if (!picked.delete(next)) picked.add(next)
     moodRender()
   }
 
@@ -255,8 +259,7 @@ export function createTools(dispatch: (action: Action) => void, composer: () => 
     event.preventDefault()
     const items = Array.from(group.querySelectorAll<HTMLElement>('[role="radio"]'))
     const next = items[(items.indexOf(item) + step + items.length) % items.length]!
-    if (next.dataset.act === 'mood-quadrant') chooseQuadrant(next.dataset.quadrant)
-    else chooseWord(next.dataset.word)
+    chooseQuadrant(next.dataset.quadrant)
     next.focus()
   })
 
@@ -287,7 +290,7 @@ export function createTools(dispatch: (action: Action) => void, composer: () => 
         case 'mood':
           when = overlay.when
           quadrant = null
-          word = null
+          picked.clear()
           moodRender()
           return
         case 'shelter':
@@ -302,7 +305,8 @@ export function createTools(dispatch: (action: Action) => void, composer: () => 
       }
       if (kind === 'mood') {
         quadrant = null
-        word = null
+        picked.clear()
+        moodRender()
       }
       setAttr(dialogOf(kind), 'data-shelter', null)
     },
@@ -382,15 +386,12 @@ export function createTools(dispatch: (action: Action) => void, composer: () => 
         case 'mood-word':
           chooseWord(target.dataset.word)
           return true
-        case 'mood-done':
-        case 'mood-add': {
-          if (word === null) return true
-          const chosen = word
-          const add = name === 'mood-add' && canAdd(last)
-          dispatch({ type: 'mood/pick', word: chosen })
-          // The dialog is closed and the focus back on what opened it; the sentence goes into the
-          // field after what is there (on a fine pointer the focus follows it).
-          if (add) composer().insert(moodSentence(chosen))
+        case 'mood-done': {
+          if (!picked.size) return true
+          const chosen = [...picked]
+          const add = canAdd(last)
+          dispatch({ type: 'mood/pick', words: chosen })
+          if (add) composer().addMoods(chosen)
           return true
         }
         default:

@@ -166,8 +166,8 @@ function said(role: Msg['role']): { li: HTMLLIElement; text: Para } {
   li.classList.add(role === 'assistant' ? 'said--ai' : 'said--you')
   const who = li.querySelector<HTMLElement>('.said__who')!
   setText(who, LABEL[role])
-  // «Ви» is said to a screen reader, not shown: the bubble on the right already says whose it is.
-  if (role === 'user') who.classList.add('visually-hidden')
+  // The mascot identifies replies visually; screen readers still receive the explicit AI label.
+  who.classList.add('visually-hidden')
   return { li, text: { paras: [] } }
 }
 

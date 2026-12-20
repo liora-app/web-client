@@ -12,6 +12,18 @@ export function initNav(): void {
   const hudName = document.querySelector<HTMLElement>('[data-hud-name]')
   let current: HTMLElement | null = null
 
+  // Releasing the portrait's sticky scroll range must keep the visible stage in place.
+  const portrait = document.querySelector<HTMLElement>('.mind__stage')
+  document.querySelector('[data-motion-toggle]')?.addEventListener('click', () => {
+    if (!portrait || document.documentElement.dataset.motion !== 'on') return
+    const before = portrait.getBoundingClientRect()
+    if (before.bottom <= 0 || before.top > 0) return
+    requestAnimationFrame(() => {
+      const shift = portrait.getBoundingClientRect().top - before.top
+      if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: 'instant' })
+    })
+  }, { capture: true })
+
   const setCurrent = (chapter: HTMLElement): void => {
     if (chapter === current) return
     current = chapter
@@ -43,13 +55,39 @@ export function initNav(): void {
     for (const chapter of chapters) observer.observe(chapter)
   }
 
+  // Overlay only the thumb. The document still handles normal scrolling and keyboard navigation.
+  const thumb = document.createElement('div')
+  thumb.className = 'page-thumb'
+  thumb.setAttribute('aria-hidden', 'true')
+  document.body.append(thumb)
+  let grabOffset = 0
+  thumb.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !event.isPrimary) return
+    event.preventDefault()
+    grabOffset = event.clientY - thumb.getBoundingClientRect().top
+    thumb.setPointerCapture(event.pointerId)
+  })
+  thumb.addEventListener('pointermove', (event) => {
+    if (!thumb.hasPointerCapture(event.pointerId)) return
+    const travel = window.innerHeight - thumb.offsetHeight
+    if (travel <= 0) return
+    const max = document.documentElement.scrollHeight - window.innerHeight
+    window.scrollTo({ top: max * (event.clientY - grabOffset) / travel, behavior: 'instant' })
+  })
+
   let ticking = false
   const update = (): void => {
     ticking = false
-    const max = document.documentElement.scrollHeight - window.innerHeight
-    const ratio = max > 0 ? Math.min(1, window.scrollY / max) : 0
+    const height = window.innerHeight
+    const max = document.documentElement.scrollHeight - height
+    const ratio = max > 0 ? Math.max(0, Math.min(1, window.scrollY / max)) : 0
+    const size = Math.max(40, height * height / (max + height))
+    thumb.hidden = max <= 0
+    thumb.style.height = `${size}px`
+    thumb.style.transform = `translateY(${ratio * (height - size)}px)`
     stage?.style.setProperty('--progress', ratio.toFixed(4))
   }
+  new ResizeObserver(update).observe(document.body)
   window.addEventListener(
     'scroll',
     () => {

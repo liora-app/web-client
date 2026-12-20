@@ -519,9 +519,9 @@ export type Action =
   // overlays and the account
   /** A tool opens over «Якщо важко» and over «В укритті», over nothing else. `when` only for mood. */
   | Readonly<{ type: 'overlay/open'; overlay: 'account' | 'help' | ToolKind; when?: MoodWhen }>
-  /** «Готово» / «Додати до розмови» in «Як ви зараз?»: a word of the dictionary, recorded in
+  /** «Готово» in «Як ви зараз?»: words of the dictionary, recorded in
    *  ctx.mood; the check-in closes. Esc and «Пропустити» record nothing. */
-  | Readonly<{ type: 'mood/pick'; word: string }>
+  | Readonly<{ type: 'mood/pick'; words: readonly string[] }>
   | Readonly<{ type: 'confirm/open'; kind: ConfirmKind; revoke?: ConsentKind; leaveTo?: 'home' | 'reload'; summary?: string }>
   | Readonly<{ type: 'confirm/switch'; kind: 'end' | 'end-no-theses' }>
   | Readonly<{ type: 'confirm/accept'; choice?: 'summarize' }>
@@ -2281,12 +2281,12 @@ function step(model: Model, action: Action): Step {
       return onOverlayClose(model)
     case 'mood/pick': {
       const top = topOverlay(model)
-      if (top === undefined || top.o !== 'mood' || !isMoodWord(action.word)) return [model, NONE]
+      if (top?.o !== 'mood' || !action.words.length || !action.words.every(isMoodWord)) return [model, NONE]
+      const selection = [...new Set(action.words)].join(', ')
       const { mood } = ctx
-      // The first word of the conversation stays its «спершу»; a later check-in in the middle
-      // records nothing new (it names the feeling, or goes into the field). «А зараз?» is the end.
+      // Preserve the first check-in for comparison with «А зараз?» at the end.
       const next: MoodLog =
-        top.when === 'after' ? { ...mood, after: action.word } : mood.before === null ? { ...mood, before: action.word } : mood
+        top.when === 'after' ? { ...mood, after: selection } : mood.before === null ? { ...mood, before: selection } : mood
       return [{ ...model, overlay: model.overlay.slice(0, -1), ctx: next === mood ? ctx : { ...ctx, mood: next } }, NONE]
     }
     case 'account/logout':

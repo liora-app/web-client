@@ -156,12 +156,17 @@ test.describe('without motion everything is there at once', () => {
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'on')
     await cascadeOver(page)
 
-    // Paused half-way through #mind's pin: its height and the scroll position stay as they are.
+    // Pausing mid-pin releases the extra scroll distance without moving the visible portrait.
     await pinAt(page, 0.15)
-    const before = await page.evaluate(() => ({ mind: document.querySelector<HTMLElement>('.mind')!.offsetHeight, y: Math.round(window.scrollY) }))
+    const stage = page.locator('.mind__stage')
+    const before = (await stage.boundingBox())!.y
     expect(await color(page, '.mind__note'), 'the note is still to come at this point: the dim ink').toBe(await ink(page, '--color-text-dim'))
     await pause(page)
-    expect(await page.evaluate(() => ({ mind: document.querySelector<HTMLElement>('.mind')!.offsetHeight, y: Math.round(window.scrollY) }))).toEqual(before)
+    await expect(stage).toHaveCSS('position', 'relative')
+    expect(Math.abs((await stage.boundingBox())!.y - before)).toBeLessThan(1)
+    expect((await page.locator('.mind').boundingBox())!.height).toBe((await stage.boundingBox())!.height)
+    await page.evaluate(() => window.scrollBy({ top: 100, behavior: 'instant' }))
+    expect(Math.abs((await stage.boundingBox())!.y - before + 100)).toBeLessThan(1)
     expect(await color(page, '.mind__note'), 'on pause, its own ink').toBe(await ink(page, '--color-text'))
     expect(await notAtRest(page)).toEqual([])
     expect(await running(page)).toEqual([])

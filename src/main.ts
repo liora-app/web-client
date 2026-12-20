@@ -1,14 +1,3 @@
-import './styles/fonts.css'
-import './styles/tokens.css'
-import './styles/base.css'
-import './styles/stage.css'
-import './styles/layout.css'
-import './styles/components.css'
-import './styles/sections.css'
-import './styles/landing.css'
-import './styles/mascot.css'
-import './styles/mascot-layers.css'
-
 import { bootGL } from './gl/core/boot'
 import { initDecode } from './ui/decode'
 import { initHeroLight } from './ui/hero-light'
@@ -18,7 +7,6 @@ import { initMenu } from './ui/menu'
 import { initMotionToggle } from './ui/motion'
 import { initNav } from './ui/nav'
 import { initReveal } from './ui/reveal'
-import { initSound } from './ui/sound'
 import { initThemePicker } from './ui/theme-picker'
 import { initTips } from './ui/tips'
 
@@ -43,7 +31,6 @@ if (authError !== null) {
   initIntro()
   initNav()
   initMenu()
-  initSound()
   initReveal()
   initDecode()
 

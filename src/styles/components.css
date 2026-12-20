@@ -335,7 +335,6 @@ html.js-reveal[data-motion='on'] [data-reveal]:focus-within {
     outline: 2px solid Highlight;
   }
 
-  .sound-toggle__wave span,
   .menu-toggle__lines span,
   .hud__rule {
     background: ButtonText;

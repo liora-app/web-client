@@ -1,4 +1,4 @@
-// data-presence ↔ the scene, the CSS orb, the label under the light and the sound (spec §9.2).
+// data-presence ↔ the scene, the CSS orb and the label under the light (spec §9.2).
 // One attribute on .presence drives all of them; without motion only the label tells the state.
 // `listening` is the page's own: while the person types (and the AI is idle in the conversation)
 // the light is a little more awake. It never reaches the state machine — a keystroke is not an
@@ -9,13 +9,9 @@
 
 import type { GlControl } from '../../gl/core/boot'
 import type { PresenceHandle } from '../../gl/presence'
-import type { SoundControl } from '../../ui/sound'
 import type { Model } from '../core/state'
 import { PRESENCE_LABEL, type Presence } from './copy'
 import { setAttr, setText } from './dom'
-
-/** The landing's scene state each presence borrows its chord from (sound-engine moods). */
-const MOOD: Readonly<Record<Presence, number>> = { idle: 0, listening: 0, thinking: 2, speaking: 2, summary: 3, saved: 5, quiet: 6, breathing: 0 }
 
 /** How long `listening` outlasts the last keystroke. */
 const LISTEN_MS = 1600
@@ -41,7 +37,7 @@ export function presenceOf(model: Model): Presence {
 }
 
 export type PresenceView = Readonly<{
-  sync(model: Model, helpOpen: boolean): void
+  sync(model: Model): void
   pulse(): void
   /** The person typed in the field: `listening` for a moment, if the AI is idle in the conversation. */
   listen(): void
@@ -50,13 +46,11 @@ export type PresenceView = Readonly<{
 export function createPresence(
   root: HTMLElement,
   gl: GlControl<PresenceHandle> | null,
-  sound: SoundControl | null,
 ): PresenceView {
   const label = root.querySelector<HTMLElement>('[data-presence-label]')
   let current: Presence | null = null
   let booting = true
   let lastModel: Model | null = null
-  let lastHelp = false
   let listening = false
   let listenTimer = 0
   // «Зʼєднуємося» only after 400 ms, so a fast boot does not flash it (§3.2).
@@ -64,7 +58,7 @@ export function createPresence(
     if (booting && label) label.classList.add('presence__state--on')
   }, 400)
 
-  const apply = (model: Model, helpOpen: boolean): void => {
+  const apply = (model: Model): void => {
     const base = presenceOf(model)
     const next: Presence = listening && base === 'idle' && model.state.s === 'chat' ? 'listening' : base
     const isBooting = model.state.s === 'booting'
@@ -78,24 +72,19 @@ export function createPresence(
       current = next
       setAttr(root, 'data-presence', next)
       gl?.handle()?.setPresence(next)
-      sound?.setMood(MOOD[next])
     }
-    // Silent in the crisis, while the help dialog is open (§3.11, §9.3) and in the shelter mode
-    // (§3.13), with whatever was opened over it.
-    sound?.setQuiet(next === 'quiet' || helpOpen || model.overlay.some((o) => o.o === 'shelter'))
   }
 
   return {
-    sync(model, helpOpen) {
+    sync(model) {
       lastModel = model
-      lastHelp = helpOpen
       // A new screen (the crisis above all) ends the typing at once, and so does a sent message: the
       // field is empty, and a quick answer must not come back to «Ви пишете…».
       if (listening && (model.state.s !== 'chat' || presenceOf(model) !== 'idle')) {
         listening = false
         window.clearTimeout(listenTimer)
       }
-      apply(model, helpOpen)
+      apply(model)
     },
     pulse() {
       gl?.handle()?.pulse()
@@ -107,9 +96,9 @@ export function createPresence(
       listening = true
       listenTimer = window.setTimeout(() => {
         listening = false
-        if (lastModel) apply(lastModel, lastHelp)
+        if (lastModel) apply(lastModel)
       }, LISTEN_MS)
-      if (!was) apply(lastModel, lastHelp)
+      if (!was) apply(lastModel)
     },
   }
 }

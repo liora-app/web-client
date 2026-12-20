@@ -1,16 +1,6 @@
-// Entry of chat/index.html (spec §9.1): styles, «Пауза» and «Звук», the theme and the sky preset,
+// Entry of chat/index.html (spec §9.1): «Пауза», the theme and the sky preset,
 // the light in its slot, the on-screen keyboard, and the state machine of src/chat/core driven
 // through store → render → effects.
-
-import '../../styles/fonts.css'
-import '../../styles/tokens.css'
-import '../../styles/base.css'
-import '../../styles/stage.css'
-import '../../styles/layout.css'
-import '../../styles/components.css'
-import '../../styles/chat.css'
-import '../../styles/mascot.css'
-import '../../styles/mascot-layers.css'
 
 import type { GlControl } from '../../gl/core/boot'
 import type { PresenceHandle } from '../../gl/presence'
@@ -18,7 +8,6 @@ import { initCharacter } from '../../ui/character'
 import { initMascots } from '../../ui/mascot'
 import { initMotionToggle } from '../../ui/motion'
 import { initSky } from '../../ui/sky'
-import { initSound } from '../../ui/sound'
 import { initThemePicker } from '../../ui/theme-picker'
 import { initTips } from '../../ui/tips'
 import { createApi } from '../core/api'
@@ -47,8 +36,6 @@ const theme = initThemePicker({
 })
 initMotionToggle(document.querySelector<HTMLButtonElement>('[data-motion-toggle]'))
 initTips()
-// The page sets the chord and the silence itself (presence.ts): no chapters to follow here.
-const sound = initSound({ follow: 'manual' })
 initKeyboard()
 
 // Apply the stored character preference before mounting the original Figma artwork.
@@ -91,7 +78,7 @@ const effects = createEffects({
   composer: (text) => view.chat.composer.put(text),
   clearComposer: () => view.chat.composer.clear(),
 })
-view = createView(dispatch, { gl, character, sound, sky, theme, say: (text) => announcer.say(text) })
+view = createView(dispatch, { gl, character, sky, theme, say: (text) => announcer.say(text) })
 
 // ── One delegated handler for every [data-act] on the page and in the dialogs ──
 
