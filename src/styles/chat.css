@@ -3313,6 +3313,7 @@ html[data-motion='on'] :is(.composer__send, .composer__tools):active {
 }
 
 .composer__presence .presence {
+  --slot: inherit;
   position: static;
   translate: none;
 }
