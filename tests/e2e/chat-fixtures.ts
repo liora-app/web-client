@@ -28,7 +28,7 @@ export const SERVER_MESSAGE = 'Synthetic server message that never reaches the p
 export const KINDS = ['data_processing', 'llm_transfer', 'age_18'] as const
 export type Kind = (typeof KINDS)[number]
 export const VERSION = '2026-10-06'
-export const PROVIDER = { name: 'Ollama Cloud (Ollama Inc.)', country: 'US' }
+export const PROVIDER = { name: 'Cloudflare Workers AI (Cloudflare, Inc.)', country: 'US' }
 export const EMAIL = 'tester@example.com'
 export const ME = { id: '00000000-0000-4000-8000-000000000001', email: EMAIL, created_at: '2026-10-01T09:00:00Z', consents_ok: true }
 
@@ -180,7 +180,7 @@ export const meta = (id = 'req-1'): string => frame('meta', { request_id: id })
 export const token = (text: string): string => frame('token', { text })
 export const done = (finish: string | null = 'stop'): string => frame('done', { finish_reason: finish, usage: null })
 export const crisis = (source: 'keyword' | 'model', helplines: unknown = RAW_HELPLINES): string => frame('crisis', { source, helplines })
-export const streamError = (code: 'llm_failed' | 'llm_busy' | 'internal', retryable = true): string => frame('error', { code, retryable })
+export const streamError = (code: 'llm_failed' | 'llm_busy' | 'llm_quota' | 'internal', retryable = true): string => frame('error', { code, retryable })
 /** Frames (and comments) back to back: one body. */
 export const sse = (...parts: string[]): string => parts.join('')
 
@@ -592,6 +592,12 @@ export const test = base.extend<ChatFixtures>({
         const type = message.type()
         if (type !== 'error' && type !== 'warning') return
         if (networkLine(text, message.location().url)) return
+        // WebKit ignores the Android-only viewport hint. The keyboard fallback has its own test.
+        if (testInfo.project.name === 'iphone-webkit' && type === 'error'
+            && text === 'Viewport argument key "interactive-widget" not recognized and ignored.') {
+          testInfo.annotations.push({ type: 'WebKit viewport diagnostic', description: text })
+          return
+        }
         problems.push(`${type}: ${text}`)
       })
       page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))

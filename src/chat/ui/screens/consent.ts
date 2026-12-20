@@ -25,7 +25,7 @@ const regionNames = ((): Intl.DisplayNames | null => {
   }
 })()
 
-/** «Ollama Cloud (Ollama Inc.)» and «США» wherever the page names the provider. What the server
+/** «Cloudflare Workers AI (Cloudflare, Inc.)» and «США» wherever the page names the provider. What the server
  *  did not give leaves its clause out instead of an empty slot: [data-provider="named"] needs the
  *  name, [data-provider="located"] the country, and [data-provider="unnamed"] stands in for a
  *  provider without a name with its data-text («постачальнику AI»), written only while shown. */

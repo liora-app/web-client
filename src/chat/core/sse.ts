@@ -73,7 +73,7 @@ function parseBlock(block: string): SseFrame | null {
 
 // ── Events of POST /chat/turn ────────────────────────────────────────────────────────────────
 
-export type StreamErrorCode = 'llm_failed' | 'llm_busy' | 'internal'
+export type StreamErrorCode = 'llm_failed' | 'llm_busy' | 'llm_quota' | 'internal'
 
 /** A checked event. `crisis.helplines` is already sanitized: the raw object stops here. */
 export type TurnEvent =
@@ -84,7 +84,7 @@ export type TurnEvent =
   | Readonly<{ type: 'error'; code: StreamErrorCode; retryable: boolean }>
 
 const TYPES = new Set(['meta', 'token', 'done', 'crisis', 'error'])
-const ERROR_CODES = new Set<string>(['llm_failed', 'llm_busy', 'internal'])
+const ERROR_CODES = new Set<string>(['llm_failed', 'llm_busy', 'llm_quota', 'internal'])
 
 export function isFinal(event: TurnEvent): boolean {
   return event.type === 'done' || event.type === 'crisis' || event.type === 'error'
