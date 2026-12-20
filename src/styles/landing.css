@@ -10,6 +10,8 @@
 
 .page-thumb {
   display: none;
+  /* Track the scroll position directly, even under the global reduced-motion duration. */
+  transition-property: none;
 }
 
 /* A transparent native track still reserves a solid strip over the changing section skies. */
