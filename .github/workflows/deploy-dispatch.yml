@@ -1,7 +1,7 @@
 name: Deploy
 
-# Merge to main → ask liora-app/devops to deploy this service at this commit (ADR-004).
-# devops runs the actual SSH deploy and serializes all deploys.
+# Merge to main → ask liora-app/devops to deploy this service on Vercel (ADR-017).
+# devops serializes releases and always builds the latest main of both services.
 # Dormant until the repo variable DEPLOY_ENABLED is 'true' (devops/docs/runbooks/deploy.md).
 # workflow_dispatch: redeploy main or test the web-client → devops link without a commit (main only).
 on:

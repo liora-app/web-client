@@ -370,6 +370,15 @@ test.describe('turn', () => {
     expect((await markup(page)).includes('токен-')).toBe(false)
   })
 
+  test('AI quota exhaustion keeps the draft and is never retried automatically', async ({ page, api }) => {
+    api.on('POST /chat/turn', { sse: meta() + streamError('llm_quota', false) })
+    await openChat(page)
+    await send(page, USER)
+    await expect(lastUser(page).locator('.said__why')).toContainText('Ліміт відповідей ШІ вичерпано')
+    await expect(lastUser(page).getByRole('button', { name: 'Змінити' })).toBeVisible()
+    expect(api.count('POST /chat/turn')).toBe(1)
+  })
+
   test('#7 ★ an error after tokens drops the partial answer and is not retried', async ({ page, api }) => {
     api.on('POST /chat/turn', { sse: meta() + PARTIAL.slice(0, 3).map(token).join('') + streamError('llm_failed') })
     await openChat(page)
@@ -1131,7 +1140,7 @@ test.describe('sign-in and consent', () => {
     api.on('GET /consents', { json: consents(['llm_transfer', 'age_18']) })
     await openChat(page, '/chat/', 'consent')
     const screen = page.locator('section[data-screen="consent"]')
-    await expect(screen.locator('[data-el="provider"]').first()).toHaveText('Ollama Cloud (Ollama Inc.)')
+    await expect(screen.locator('[data-el="provider"]').first()).toHaveText('Cloudflare Workers AI (Cloudflare, Inc.)')
     await expect(screen.locator('[data-el="country"]').first()).toHaveText('США')
     await expect(screen.locator('[data-el="consent-version"]')).toHaveText('6 жовтня 2026 р.')
     await expect(screen).toContainText('Повного тексту розмови на сервері Liora немає')
@@ -1172,7 +1181,7 @@ test.describe('sign-in and consent', () => {
   })
 
   test('#28c a provider without a country, then without a name: no empty slot anywhere; only the consent needs both', async ({ page, api }) => {
-    const NAME = 'Ollama Cloud (Ollama Inc.)'
+    const NAME = 'Cloudflare Workers AI (Cloudflare, Inc.)'
     // The text without its [hidden] clauses (those wait for a missing value), as written: no CSS
     // case (the confirm's title is upper-case on the screen), and the same on every width.
     const text = (locator: Locator) =>
@@ -1225,11 +1234,11 @@ test.describe('sign-in and consent', () => {
     await expect(page.locator('[data-el="consent-reload"]')).toBeHidden()
     await expect(page.locator('[data-el="consent-checks"]')).toBeHidden()
     const lead = page.locator('section[data-screen="consent"] p', { hasText: 'Відповіді й тези створює' })
-    expect(await text(lead)).toBe(`Відповіді й тези створює не наш сервер, а постачальник AI — ${NAME}.`)
+    expect(await text(lead)).toBe(`Відповіді й тези створює постачальник AI — ${NAME}.`)
     // The details under the one-sentence row (§3.5): what exactly goes to the provider.
     const more = lead.locator('xpath=following-sibling::details[1]')
     await expect(more.locator('summary')).toHaveText('Що саме йому передається')
-    await expect(more).toContainText('Щоб AI міг відповідати, йому щоразу передається текст усієї розмови.')
+    await expect(more).toContainText('Для кожної відповіді Liora передає текст розмови в Cloudflare Workers AI.')
     expect(api.count('POST /consents')).toBe(0)
   })
 
@@ -1883,9 +1892,9 @@ test.describe('account', () => {
     await accountSheet(page).getByRole('button', { name: 'Видалити акаунт…' }).click()
     const confirm = confirmDialog(page)
     await expect(confirm.getByRole('button', { name: 'Скасувати' })).toBeFocused()
-    await expect(confirm).toContainText('Ollama Cloud (Ollama Inc.)')
-    // The name already has its brackets: no «(Ollama Cloud (Ollama Inc.))».
-    await expect(confirm).not.toContainText('(Ollama Cloud')
+    await expect(confirm).toContainText('Cloudflare Workers AI (Cloudflare, Inc.)')
+    // The name already has its brackets: no «(Cloudflare Workers AI (Cloudflare, Inc.))».
+    await expect(confirm).not.toContainText('(Cloudflare Workers AI')
     await axe(page, 'confirm delete-account')
     await confirm.getByRole('button', { name: 'Так, видалити все' }).click()
     await onScreen(page, 'account-deleted')
@@ -3066,7 +3075,7 @@ test.describe('accessibility', () => {
     await exchange(page)
     const confirm = confirmDialog(page)
     for (const [kind, title] of [
-      ['llm_transfer', 'Відкликати згоду на передачу тексту Ollama Cloud (Ollama Inc.)?'],
+      ['llm_transfer', 'Відкликати згоду на передачу тексту Cloudflare Workers AI (Cloudflare, Inc.)?'],
       ['age_18', 'Відкликати підтвердження віку?'],
     ] as const) {
       await accountToggle(page).click()

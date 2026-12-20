@@ -126,7 +126,7 @@ const line = (why: string, showId = false): ErrorText => ({ why, reload: false, 
 
 /** Codes the server sends with a 502/503 of its own; any other 502–504 (an empty body from Caddy,
  *  auth_unavailable, a code we do not know) reads as «Сервер зараз не відповідає» (§4.3). */
-const OWN_GATEWAY_CODES: ReadonlySet<string> = new Set(['llm_busy', 'llm_failed'])
+const OWN_GATEWAY_CODES: ReadonlySet<string> = new Set(['llm_busy', 'llm_failed', 'llm_quota'])
 
 function gateway(error: UiError): boolean {
   if (error.code === 'upstream_unavailable') return true
@@ -164,6 +164,8 @@ export function turnError(error: UiError, csrfFailures: number, retryInSeconds: 
       return line('Відповідь не прийшла.')
     case 'truncated':
       return line('Зʼєднання обірвалося. Ваше повідомлення на місці.')
+    case 'llm_quota':
+      return line('Ліміт відповідей ШІ вичерпано. Розмова залишається в цій вкладці.')
     case 'llm_failed':
       return line('AI не зміг відповісти. Ваше повідомлення на місці — спробуйте ще раз.')
     case 'empty_reply':
@@ -238,6 +240,8 @@ export function summarizeError(error: UiError, csrfFailures: number, retryInSeco
   switch (error.code) {
     case 'llm_busy':
       return line('AI досі зайнятий. Спробуйте за хвилину — розмова на місці.')
+    case 'llm_quota':
+      return line('Ліміт відповідей ШІ вичерпано. Розмова залишається в цій вкладці.')
     case 'llm_failed':
     case 'timeout':
       return line('AI не зміг скласти тези. Спробуйте ще раз — розмова на місці.')

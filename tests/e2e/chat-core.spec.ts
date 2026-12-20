@@ -813,22 +813,22 @@ test.describe('api', () => {
       }).consents()
     // The name still goes on the page; only the consent gate needs the country (transferAskable).
     for (const provider of [
-      { name: 'Ollama Cloud (Ollama Inc.)', country: '' },
-      { name: 'Ollama Cloud (Ollama Inc.)', country: '   ' },
-      { name: 'Ollama Cloud (Ollama Inc.)', country: 'X'.repeat(65) },
-      { name: 'Ollama Cloud (Ollama Inc.)', country: 7 },
-      { name: 'Ollama Cloud (Ollama Inc.)' },
+      { name: 'Cloudflare Workers AI (Cloudflare, Inc.)', country: '' },
+      { name: 'Cloudflare Workers AI (Cloudflare, Inc.)', country: '   ' },
+      { name: 'Cloudflare Workers AI (Cloudflare, Inc.)', country: 'X'.repeat(65) },
+      { name: 'Cloudflare Workers AI (Cloudflare, Inc.)', country: 7 },
+      { name: 'Cloudflare Workers AI (Cloudflare, Inc.)' },
     ]) {
       const r = await withProvider(provider)
-      expect(r.ok && r.data.llm_provider, JSON.stringify(provider)).toEqual({ name: 'Ollama Cloud (Ollama Inc.)', country: '' })
+      expect(r.ok && r.data.llm_provider, JSON.stringify(provider)).toEqual({ name: 'Cloudflare Workers AI (Cloudflare, Inc.)', country: '' })
       expect(r.ok && transferAskable(r.data), JSON.stringify(provider)).toBe(false)
     }
     for (const provider of [{ name: '', country: 'US' }, { name: '   ', country: 'US' }, { country: 'US' }, { name: 'X'.repeat(201), country: 'US' }, 'Ollama', null]) {
       const r = await withProvider(provider)
       expect(r.ok && r.data.llm_provider, JSON.stringify(provider)).toBeNull()
     }
-    const ok = await withProvider({ name: '  Ollama Cloud (Ollama Inc.) ', country: ' US ' })
-    expect(ok.ok && ok.data.llm_provider).toEqual({ name: 'Ollama Cloud (Ollama Inc.)', country: 'US' })
+    const ok = await withProvider({ name: '  Cloudflare Workers AI (Cloudflare, Inc.) ', country: ' US ' })
+    expect(ok.ok && ok.data.llm_provider).toEqual({ name: 'Cloudflare Workers AI (Cloudflare, Inc.)', country: 'US' })
     expect(ok.ok && transferAskable(ok.data)).toBe(true)
   })
 
@@ -1254,7 +1254,7 @@ const CONSENTS_OK: ConsentState = {
   required: [...KINDS],
   granted: KINDS.map((kind) => ({ kind, policy_version: '2026-10-06', granted_at: '2026-10-06T09:00:00Z' })),
   missing: [],
-  llm_provider: { name: 'Ollama Cloud (Ollama Inc.)', country: 'US' },
+  llm_provider: { name: 'Cloudflare Workers AI (Cloudflare, Inc.)', country: 'US' },
 }
 const CONSENTS_NONE: ConsentState = { ...CONSENTS_OK, granted: [], missing: [...KINDS] }
 const SCENARIOS: readonly ScenarioOut[] = [
@@ -1409,7 +1409,7 @@ test.describe('state: consent', () => {
   })
 
   test('no named provider → no consent at all; named without a country → no consent either', () => {
-    for (const llm_provider of [null, { name: 'Ollama Cloud (Ollama Inc.)', country: '' }]) {
+    for (const llm_provider of [null, { name: 'Cloudflare Workers AI (Cloudflare, Inc.)', country: '' }]) {
       const m = run(INITIAL_MODEL, { type: 'boot', search: '' }, { type: 'me/ok', purpose: 'boot', me: ME }, {
         type: 'consents/ok',
         purpose: 'boot',

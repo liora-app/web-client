@@ -121,7 +121,7 @@ export type MetaEvent = Readonly<{ type: 'meta'; request_id: string }>
 export type TokenEvent = Readonly<{ type: 'token'; text: string }>
 export type DoneEvent = Readonly<{ type: 'done'; finish_reason: string | null; usage: TokenUsage | null }>
 export type CrisisEvent = Readonly<{ type: 'crisis'; source: 'keyword' | 'model'; helplines: unknown }>
-export type ErrorEvent = Readonly<{ type: 'error'; code: 'llm_failed' | 'llm_busy' | 'internal'; retryable: boolean }>
+export type ErrorEvent = Readonly<{ type: 'error'; code: 'llm_failed' | 'llm_busy' | 'llm_quota' | 'internal'; retryable: boolean }>
 export type ChatEvent = MetaEvent | TokenEvent | DoneEvent | CrisisEvent | ErrorEvent
 
 /** Error envelope. `message` is English and for developers: it never reaches the person. */

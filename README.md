@@ -138,7 +138,7 @@ tests/e2e/            Playwright: контент, стоп-лист, шари, �
                       landing-motion.spec.ts — рух лендінгу без WebGL (reduced motion, «Пауза», без
                       IntersectionObserver, каскад hero, поява, #mind, небо, FAQ, 320 px)
 scripts/ci-e2e.sh     e2e у CI: Chromium, без тестів з тегами @gpu і @stack
-Dockerfile, deploy/   образ для хоста: збірка на node:24-alpine → статика на caddy:2, порт 8080;
+Dockerfile, deploy/   локальний контейнер для перевірок, збірка на node:24-alpine → статика на caddy:2, порт 8080;
                       deploy/Caddyfile ставить CSP і Permissions-Policy на все, no-store на /chat/
 docs/chat/            специфікація /chat/ і контракт API
 public/og.jpg         картинка для прев'ю посилань (1200×630, кадр hero)
@@ -203,8 +203,8 @@ public/og.jpg         картинка для прев'ю посилань (1200
   У CI e2e йдуть без GPU: Chromium (desktop і mobile), без тестів з тегом `@gpu` — їм потрібен
   робочий WebGL2-контекст — і без `@stack` (`scripts/ci-e2e.sh`). CI запускається на кожен PR, зокрема
   стекований. Повний набір локально — `npm run test:e2e`, лише з дозволу власника (див. вище).
-- **Деплой:** merge у `main` → `deploy-dispatch.yml` → деплой у [devops](https://github.com/liora-app/devops) ([ADR-004](https://github.com/liora-app/devops/blob/main/docs/adr/ADR-004-deploy-via-devops-dispatch.md)).
-  На хості `docker compose up -d --build web-client` збирає `Dockerfile` цього репо; edge-Caddy віддає
-  лендінг на `/` і чат на `/chat/`, `/api/*` іде на `server` (ADR-006, ADR-007). Ручний передеплой `main`:
-  `gh workflow run deploy-dispatch.yml -R liora-app/web-client`. Після деплою —
-  `E2E_BASE_URL=https://liora-web-sigma.vercel.app npx playwright test --project=desktop --project=mobile`.
+- **Продакшен на Vercel.** Після push або merge в `main` дія `deploy-dispatch.yml` запускає
+  [спільний деплой](https://github.com/liora-app/devops/actions/workflows/deploy.yml).
+  Він збирає вебклієнт та API з актуальних гілок `main` і перевіряє публічну адресу.
+  Повторний запуск з поточного `main` доступний через `gh workflow run deploy-dispatch.yml -R liora-app/web-client`.
+  [Перевірка й відкат](https://github.com/liora-app/devops/blob/main/docs/runbooks/deploy.md).
