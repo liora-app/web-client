@@ -66,7 +66,7 @@ Caddy: 413 JSON for chunked >4MB; Caddy's own 502/504 have an EMPTY body — nev
 ## 5. Cookies and login redirect
 Session cookie: `__Host-liora_session` (https) / `liora_session` (http); HttpOnly, SameSite=Lax, Path=/, Secure on https; Max-Age 400 days; real expiry server-side 30 days sliding (refreshed hourly); expired = 401 with cookie present.
 OAuth flow cookie `liora_oauth`: HttpOnly, Lax, Path=/api/v1/auth/google, Max-Age 1200, flow 600 s.
-next=: only a relative same-app path (<=512, starts with "/", not // or /\, no backslash/control/scheme/host), else "/". Redirect = WEB_APP_URL scheme+host + WEB_APP_URL.path + next. Prod WEB_APP_URL https://tryliora.duckdns.org -> next=/chat/ lands on /chat/.
+next=: only a relative same-app path (<=512, starts with "/", not // or /\, no backslash/control/scheme/host), else "/". Redirect = WEB_APP_URL scheme+host + WEB_APP_URL.path + next. Prod WEB_APP_URL https://liora-web-sigma.vercel.app -> next=/chat/ lands on /chat/. The backend's WEB_APP_URL, allowed browser origins and Google OAuth configuration must match the deployed frontend; changing frontend links alone does not update server settings.
 Auth errors appended as `auth_error=<code>`: access_denied, state_mismatch, expired, not_invited (unverified email only), server_error. Missing/forged flow cookie -> next falls back to "/" (lands on /?auth_error=state_mismatch — the landing, not /chat/).
 
 ## 6. Access and limits

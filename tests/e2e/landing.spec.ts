@@ -37,7 +37,7 @@ test.describe('content and structure', () => {
     // The preview image: an absolute URL for crawlers, and the file itself ships with the site. The file is
     // fetched from the site under test, not from that URL (production may still serve an older build).
     const image = page.locator('meta[property="og:image"]')
-    await expect(image).toHaveAttribute('content', /^https:\/\/[^/]+\/og\.jpg$/)
+    await expect(image).toHaveAttribute('content', 'https://liora-web-sigma.vercel.app/og.jpg')
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
     await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /.{20,}/)
     const file = await page.request.get('/og.jpg')

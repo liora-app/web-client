@@ -766,10 +766,10 @@ test.describe('errors', () => {
     await expect(confirm).toContainText('Увійти знову?')
     await axe(page, 'confirm relogin')
     await Promise.all([
-      page.waitForURL(/\/api\/v1\/auth\/google\/start\?next=\/$/),
+      page.waitForURL(/\/api\/v1\/auth\/google\/start\?next=\/chat\/$/),
       confirm.getByRole('button', { name: 'Увійти', exact: true }).click(),
     ])
-    expect(api.of('GET /auth/google/start')[0]!.query.get('next')).toBe('/')
+    expect(api.of('GET /auth/google/start')[0]!.query.get('next')).toBe('/chat/')
   })
 
   test('#8b 401 on the first turn: the unsent message stays, marked, and goes into the copy', async ({ page, api, context }, testInfo) => {
