@@ -18,6 +18,7 @@ export type TagSource = 'ai' | 'user'
 export type ChatMessage = Readonly<{ role: Role; content: string }>
 
 export type MeOut = Readonly<{ id: string; email: string; created_at: string; consents_ok: boolean }>
+export type ChatBootstrap = Readonly<{ consents: ConsentState; scenarios: readonly ScenarioOut[] }>
 
 export type GrantedConsent = Readonly<{ kind: ConsentKind; policy_version: string; granted_at: string }>
 export type LLMProviderInfo = Readonly<{ name: string; country: string }>

@@ -39,6 +39,7 @@ import {
 import { BOOT_TIMEOUT, MAX_BUSY_RETRIES, SUMMARIZE_TIMEOUT, type TurnOutcome } from './turn'
 import {
   CONSENT_KINDS,
+  type ChatBootstrap,
   type ChatMessage,
   type ConsentGrantIn,
   type ConsentKind,
@@ -445,7 +446,7 @@ type Purpose = 'boot' | 'pageshow'
 export type Action =
   // boot and page data
   | Readonly<{ type: 'boot'; search: string }>
-  | Readonly<{ type: 'me/ok'; purpose: Purpose; me: MeOut }>
+  | Readonly<{ type: 'me/ok'; purpose: Purpose; me: MeOut; chat?: ChatBootstrap | undefined }>
   | Readonly<{ type: 'me/fail'; purpose: Purpose; error: ApiError }>
   | Readonly<{ type: 'consents/ok'; purpose: 'boot' | 'fresh'; consents: ConsentState }>
   | Readonly<{ type: 'consents/fail'; purpose: 'boot' | 'fresh'; error: ApiError }>
@@ -1814,11 +1815,16 @@ function step(model: Model, action: Action): Step {
       }
       if (state.s !== 'booting') return [model, NONE]
       const authNotice = ctx.authError !== null ? { code: ctx.authError, email: action.me.email } : null
+      const profile: Ctx = { ...ctx, me: action.me, authError: null, authNotice, diary: { status: 'loading' } }
+      if (action.chat) {
+        const { consents, scenarios } = action.chat
+        const ready = { ...model, ctx: { ...profile, consents, scenarios: loaded(scenarios) } }
+        if (consents.missing.length) return withState(ready, consent('first', { fresh: true }), [{ type: 'diary' }])
+        const [next, effects] = startChat(ready)
+        return [next, [{ type: 'diary' }, ...effects]]
+      }
       return [
-        {
-          ...model,
-          ctx: { ...ctx, me: action.me, authError: null, authNotice, scenarios: { status: 'loading' }, diary: { status: 'loading' } },
-        },
+        { ...model, ctx: { ...profile, scenarios: { status: 'loading' } } },
         [{ type: 'consents', purpose: 'boot' }, { type: 'scenarios' }, { type: 'diary' }],
       ]
     }

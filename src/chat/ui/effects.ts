@@ -241,8 +241,8 @@ export function createEffects(deps: EffectDeps): Effects {
         return
       case 'me':
         void call(
-          (signal) => api.me(signal),
-          (me) => ({ type: 'me/ok', purpose: effect.purpose, me }),
+          (signal) => api.me(signal, effect.purpose === 'boot'),
+          ({ chat, ...me }) => ({ type: 'me/ok', purpose: effect.purpose, me, chat }),
           (error) => ({ type: 'me/fail', purpose: effect.purpose, error }),
           { timeoutMs: effect.timeoutMs },
         )
