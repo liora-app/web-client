@@ -13,6 +13,8 @@ function createLayer(layer: Layer): HTMLElement {
   const element = document.createElement(layer.tag)
   element.className = layer.className
   if (element instanceof HTMLImageElement && layer.src) {
+    // The other theme and hidden dialogs should not compete with the chat API.
+    element.loading = 'lazy'
     element.src = layer.src
     element.alt = ''
     element.draggable = false

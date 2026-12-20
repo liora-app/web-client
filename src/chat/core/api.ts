@@ -14,6 +14,7 @@ import { sanitizeHelplines, type SafeHelplines } from './helplines'
 import { codePoints, MAX_CONTENT } from './limits'
 import {
   CONSENT_KINDS,
+  type ChatBootstrap,
   type ChatMessage,
   type ConsentGrantIn,
   type ConsentKind,
@@ -55,7 +56,7 @@ export type SummariesQuery = Readonly<{ limit?: number; cursor?: string | null; 
 export type WeeklyQuery = Readonly<{ weekStart?: string | null; tz?: string | null }>
 
 export type Api = Readonly<{
-  me(signal?: AbortSignal): Promise<ApiResult<MeOut>>
+  me(signal?: AbortSignal, includeChat?: boolean): Promise<ApiResult<MeOut & { chat?: ChatBootstrap }>>
   consents(signal?: AbortSignal): Promise<ApiResult<ConsentState>>
   grant(body: ConsentGrantIn, signal?: AbortSignal): Promise<ApiResult<ConsentState>>
   revoke(kind: ConsentKind, signal?: AbortSignal): Promise<ApiResult<ConsentState>>
@@ -146,14 +147,26 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isI
 const kindsOf = (v: unknown): ConsentKind[] =>
   Array.isArray(v) ? v.filter((k): k is ConsentKind => (CONSENT_KINDS as readonly unknown[]).includes(k)) : []
 
-function parseMe(raw: unknown): MeOut | null {
+function parseMe(raw: unknown): (MeOut & { chat?: ChatBootstrap }) | null {
   if (!isObj(raw) || !isStr(raw.id) || !isStr(raw.email)) return null
-  return {
+  const me: MeOut = {
     id: raw.id,
     email: raw.email,
     created_at: isStr(raw.created_at) ? raw.created_at : '',
     consents_ok: raw.consents_ok === true,
   }
+  // Old servers omit chat. Incomplete or inconsistent data must use the normal
+  // consent check too, never unlock a conversation based on consents_ok alone.
+  if (!isObj(raw.chat) || !isObj(raw.chat.consents)) return me
+  const consents = parseConsents(raw.chat.consents)
+  const scenarios = parseScenarios(raw.chat.scenarios)
+  if (!consents || !scenarios || !scenarios.some((s) => s.id === 'free')) return me
+  if (!Array.isArray(raw.chat.consents.missing) || raw.chat.consents.missing.length !== consents.missing.length) return me
+  if (me.consents_ok !== (consents.missing.length === 0)) return me
+  if (me.consents_ok && !CONSENT_KINDS.every((kind) =>
+    consents.granted.some((g) => g.kind === kind && g.policy_version === consents.current_policy_version)
+  )) return me
+  return { ...me, chat: { consents, scenarios } }
 }
 
 /** Named, or not at all; the country when there is a usable one, '' otherwise. The page names the
@@ -352,7 +365,7 @@ export function createApi(deps: ApiDeps): Api {
   }
 
   return {
-    me: (signal) => call('GET', '/me', { signal, parse: parseMe }),
+    me: (signal, includeChat) => call('GET', includeChat ? '/me?include_chat=true' : '/me', { signal, parse: parseMe }),
     consents: (signal) => call('GET', '/consents', { signal, parse: parseConsents }),
     grant: (body, signal) =>
       call('POST', '/consents', { body: grantBody(body.policy_version, body.kinds), signal, parse: parseConsents }),

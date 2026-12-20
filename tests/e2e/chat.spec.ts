@@ -404,6 +404,30 @@ test.describe('turn', () => {
     await expect(unsent.locator('.said__flag')).toHaveText('Не надіслано')
   })
 
+  test('chat bootstrap opens the conversation without a second round trip', async ({ page, api }) => {
+    api.on('GET /me', { json: { ...ME, chat: { consents: CONSENTS_OK, scenarios: SCENARIOS } } })
+    await openChat(page)
+    expect(api.of('GET /me')[0]?.query.get('include_chat')).toBe('true')
+    expect(api.count('GET /consents')).toBe(0)
+    expect(api.count('GET /scenarios')).toBe(0)
+    await expect.poll(() => api.count('GET /summaries')).toBe(1)
+  })
+
+  test('chat bootstrap still requires missing consents', async ({ page, api }) => {
+    api.on('GET /me', { json: { ...ME, consents_ok: false, chat: { consents: CONSENTS_NONE, scenarios: SCENARIOS } } })
+    await openChat(page, '/chat/', 'consent')
+    expect(api.count('GET /consents')).toBe(0)
+    expect(api.count('GET /scenarios')).toBe(0)
+  })
+
+  test('inconsistent chat bootstrap falls back to a fresh consent check', async ({ page, api }) => {
+    api.on('GET /me', { json: { ...ME, chat: { consents: { ...CONSENTS_OK, granted: [] }, scenarios: SCENARIOS } } })
+    api.on('GET /consents', { json: CONSENTS_NONE })
+    await openChat(page, '/chat/', 'consent')
+    expect(api.count('GET /consents')).toBe(1)
+    expect(api.count('GET /scenarios')).toBe(1)
+  })
+
   test('#18 ★ an empty 502 on GET /me at start: the «no connection» screen', async ({ page, api }) => {
     api.on('GET /me', { status: 502, body: '' })
     await openChat(page, '/chat/', 'fatal')
@@ -6619,11 +6643,15 @@ test.describe('the Figma mascot', () => {
     await expect(dock.locator('.mascot__art--dark')).toBeVisible()
     await expect(dock.locator('.mascot__art--light')).toBeHidden()
     await expect(page.locator('[data-gl-canvas]')).toHaveCount(0)
-    await expect.poll(() => dock.locator('img').evaluateAll(images => images.every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true)
+    const loaded = (theme: string) => dock.locator(`.mascot__art--${theme} img`).evaluateAll(
+      images => images.length > 0 && images.every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0)
+    )
+    await expect.poll(() => loaded('dark')).toBe(true)
     expect(await lightOverText(page, ['.presence .orb'])).toEqual([])
     await page.emulateMedia({ colorScheme: 'light' })
     await expect(dock.locator('.mascot__art--light')).toBeVisible()
     await expect(dock.locator('.mascot__art--dark')).toBeHidden()
+    await expect.poll(() => loaded('light')).toBe(true)
     await exchange(page)
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     await animationsDone(page)

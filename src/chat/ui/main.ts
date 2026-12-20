@@ -40,7 +40,6 @@ initKeyboard()
 
 // Apply the stored character preference before mounting the original Figma artwork.
 const character = initCharacter(document.querySelector<HTMLButtonElement>('[data-character-toggle]'))
-initMascots()
 
 // The unmodified Figma mascot replaces the procedural light. Presence and character
 // controls still drive the DOM illustration, without loading a second WebGL character.
@@ -365,3 +364,4 @@ document.addEventListener('change', (event) => {
 
 store.start()
 dispatch({ type: 'boot', search: window.location.search })
+initMascots()

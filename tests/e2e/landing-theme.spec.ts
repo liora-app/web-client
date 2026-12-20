@@ -213,6 +213,24 @@ test.describe('«Вигляд» on the landing', () => {
   })
 })
 
+test.describe('first paint before mascot scripts', () => {
+  test.use({ javaScriptEnabled: false })
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`no opaque mascot frame in ${colorScheme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme })
+      const frames: string[] = []
+      page.on('request', request => {
+        if (request.url().includes('/mascot/liora-')) frames.push(request.url())
+      })
+      await page.goto('/')
+      await page.reload()
+      await expect(page.locator('.hero .hero__orb')).toBeVisible()
+      expect(await page.locator('.hero .hero__orb').evaluate(el => getComputedStyle(el, '::before').content)).toBe('none')
+      expect(frames).toEqual([])
+    })
+  }
+})
+
 test.describe('the light theme without WebGL', () => {
   test.use({ colorScheme: 'light' })
 

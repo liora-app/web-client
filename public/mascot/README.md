@@ -9,8 +9,8 @@ The header scales the complete original component; it does not use the former gr
 
 - `light/*.svg`: original vector layers of sticker `118:6482`.
 - `dark/*.svg`: original vector layers of sticker `118:7523`.
-- `liora-light.png` and `liora-dark.png`: untouched Figma exports used before JavaScript;
-  these include the source frame's background. The live component uses the vector layers.
+- `liora-light.png` and `liora-dark.png`: untouched Figma exports for the round reply badge.
+  They include the frame background, so the hero and header use only the vector layers.
 - Website color source: palette frame `122:2`.
 - Existing primary CTA matches component `104:458`; its shape and typography are retained,
   with the website colors adapted to the current palette.
