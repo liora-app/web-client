@@ -37,7 +37,7 @@ export function systemReducesMotion(): boolean {
   return reduceQuery.matches
 }
 
-/** The visitor pressed «Пауза» (not just the OS setting): everything that moves or sounds stops. */
+/** The visitor pressed «Пауза» (not just the OS setting): decorative motion stops. */
 export function userPaused(): boolean {
   return userPreference === 'off'
 }

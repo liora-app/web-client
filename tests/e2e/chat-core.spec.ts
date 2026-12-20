@@ -3187,7 +3187,7 @@ test.describe('state: crisis and invariants', () => {
       { type: 'overlay/open', overlay: 'mood' },
       { type: 'overlay/open', overlay: 'mood', when: 'after' },
       { type: 'overlay/open', overlay: 'shelter' },
-      { type: 'mood/pick', word: 'спокій' },
+      { type: 'mood/pick', words: ['спокій'] },
     ]
     for (const action of actions) {
       const [next] = reduce(crisis, action)
@@ -3253,7 +3253,7 @@ test.describe('state: the self-help tools', () => {
     const fx = s.effects.find((e): e is Extract<Effect, { type: 'summarize' }> => e.type === 'summarize')!
     return run(s.model, { type: 'summarize/ok', id: fx.id, draft: { title: 'Розмова про день', bullets: ['перша', 'друга'], tags: ['день'] } }).model
   }
-  const checkedIn = (model: Model, word: string): Model => run(model, { type: 'overlay/open', overlay: 'mood' }, { type: 'mood/pick', word }).model
+  const checkedIn = (model: Model, word: string): Model => run(model, { type: 'overlay/open', overlay: 'mood' }, { type: 'mood/pick', words: [word] }).model
 
   test('a tool opens over nothing, stacks over «Якщо важко» and the shelter, asks the server nothing; never in the crisis or the boot', () => {
     const m = booted()
@@ -3312,11 +3312,12 @@ test.describe('state: the self-help tools', () => {
 
   test('the check-in takes a word of the dictionary; the first stays; «А зараз?» only at the end with a first word; nothing carries it out', () => {
     const m = booted()
-    expect(run(m, { type: 'mood/pick', word: 'спокій' }).model).toBe(m)
+    expect(run(m, { type: 'mood/pick', words: ['спокій'] }).model).toBe(m)
     const open = run(m, { type: 'overlay/open', overlay: 'mood' }).model
     // A word the page does not offer is not taken (and the check-in stays open).
-    expect(run(open, { type: 'mood/pick', word: 'синтетичне-слово' }).model).toBe(open)
-    const first = run(open, { type: 'mood/pick', word: 'неспокій' })
+    expect(run(open, { type: 'mood/pick', words: [] }).model).toBe(open)
+    expect(run(open, { type: 'mood/pick', words: ['втома', 'синтетичне-слово'] }).model).toBe(open)
+    const first = run(open, { type: 'mood/pick', words: ['неспокій'] })
     expect(first.model.ctx.mood).toEqual({ before: 'неспокій', after: null })
     expect(first.model.overlay).toEqual([])
     expect(first.effects).toEqual([])
@@ -3332,8 +3333,8 @@ test.describe('state: the self-help tools', () => {
     const review = toReview(first.model)
     const after = run(review, { type: 'overlay/open', overlay: 'mood', when: 'after' })
     expect(after.model.overlay).toEqual([{ o: 'mood', when: 'after' }])
-    const picked = run(after.model, { type: 'mood/pick', word: 'спокій' })
-    expect(picked.model.ctx.mood).toEqual({ before: 'неспокій', after: 'спокій' })
+    const picked = run(after.model, { type: 'mood/pick', words: ['спокій', 'радість', 'спокій'] })
+    expect(picked.model.ctx.mood).toEqual({ before: 'неспокій', after: 'спокій, радість' })
     const ended: Model = { ...picked.model, state: { s: 'ended' }, overlay: [] }
     expect(run(ended, { type: 'overlay/open', overlay: 'mood', when: 'after' }).model.overlay).toEqual([{ o: 'mood', when: 'after' }])
     // Not while the theses are being saved: «Збережено» would close it half chosen (I6).

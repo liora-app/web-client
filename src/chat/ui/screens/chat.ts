@@ -55,7 +55,7 @@ export type ChatScreen = Screen &
     /** After «Надіслати»: the field empties once the reducer took the message. */
     afterSend(model: Model, text: string): void
     jumpToEnd(): void
-    /** A starter chip: its words go into the field (never sent by themselves). */
+    /** Select context for the next message without editing the draft. */
     start(index: number): void
   }>
 
@@ -232,6 +232,7 @@ export function chatScreen(
   const renderStarters = (scenario: string, visible: boolean): void => {
     const lines = starters(scenario)
     if (scenario !== starterKey) {
+      composer.clearStarters()
       starterKey = scenario
       starterBox.replaceChildren()
       for (const [i, line] of lines.entries()) {
@@ -258,7 +259,7 @@ export function chatScreen(
     transcript,
     afterSend(model, text) {
       const state = model.state
-      if (state.s === 'chat' && state.pending?.status === 'sending' && state.pending.text === text) composer.clear()
+      if (state.s === 'chat' && state.pending?.status === 'sending' && state.pending.text === text) composer.sent()
     },
     jumpToEnd() {
       anchor.jumpToEnd()
@@ -267,10 +268,7 @@ export function chatScreen(
       const state = lastModel?.state
       if (state?.s !== 'chat' || hasUserMessage(state.session, state.pending)) return
       const line = starters(state.session.scenario)[index]
-      if (line !== undefined) {
-        closePopovers(composer.element)
-        composer.insert(line)
-      }
+      if (line !== undefined) composer.toggleStarter(line)
     },
     leave() {
       // On a phone the field may hold the keyboard open: let it close before the field goes.

@@ -209,9 +209,7 @@
   display: none;
 }
 
-/* Motion and sound: one pill, two buttons. Shown once either button is (JS). From 80em each button
-   carries its word beside the icon («Пауза», «Звук»); the name stays its aria-label (WCAG 2.5.3:
-   the word is in the name). */
+/* Animation pause: one pill, revealed by JS. From 80em the word sits beside its icon. */
 .media {
   display: none;
   align-items: center;
@@ -256,7 +254,7 @@
   background: var(--color-hover);
 }
 
-/* Pressed: paused, or sound on — a filled pill, not colour alone. */
+/* Pressed: animation paused, indicated by a filled pill as well as its icon. */
 .media__button[aria-pressed='true'] {
   background: var(--color-pressed);
 }
@@ -291,71 +289,8 @@
   display: block;
 }
 
-/* Sound: four bars, still and low while off; a slow wave while it plays. */
-.sound-toggle__wave {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  height: 14px;
-}
-
-.sound-toggle__wave span {
-  width: 2px;
-  height: 100%;
-  border-radius: 1px;
-  background: currentColor;
-  transform: scaleY(0.3);
-}
-
-/* Off: a still equalizer, so the icon reads as sound, not as dots. */
-.sound-toggle__wave span:nth-child(1) {
-  transform: scaleY(0.4);
-}
-
-.sound-toggle__wave span:nth-child(2) {
-  transform: scaleY(0.8);
-}
-
-.sound-toggle__wave span:nth-child(3) {
-  transform: scaleY(0.55);
-}
-
-.sound-toggle__wave span:nth-child(4) {
-  transform: scaleY(0.95);
-}
-
-.sound-toggle[aria-pressed='true'] .sound-toggle__wave span {
-  transform: scaleY(0.65);
-}
-
-html[data-sound='on'][data-motion='on'] .sound-toggle__wave span {
-  animation: wave 1.6s var(--ease-in-out) infinite alternate;
-}
-
-html[data-sound='on'][data-motion='on'] .sound-toggle__wave span:nth-child(2) {
-  animation-delay: -0.4s;
-}
-
-html[data-sound='on'][data-motion='on'] .sound-toggle__wave span:nth-child(3) {
-  animation-delay: -0.8s;
-}
-
-html[data-sound='on'][data-motion='on'] .sound-toggle__wave span:nth-child(4) {
-  animation-delay: -1.2s;
-}
-
-@keyframes wave {
-  from {
-    transform: scaleY(0.25);
-  }
-  to {
-    transform: scaleY(0.95);
-  }
-}
-
 /* A small label under the button on hover and keyboard focus: it names the action or the state
-   («Увімкнути звук», «Пауза анімації»), at every width. The accessible name is aria-label.
+   («Пауза анімації», «Увімкнути анімацію»), at every width. The accessible name is aria-label.
    WCAG 1.4.13 (src/ui/tips.ts): Esc hides it (data-tip="off") until the pointer and the focus have
    left; while it is shown on a device that hovers, it takes the pointer (below), so the pointer can
    move onto it. Hidden, it takes no tap or click. Opaque: it may fall over text. */
@@ -385,14 +320,6 @@ html[data-sound='on'][data-motion='on'] .sound-toggle__wave span:nth-child(4) {
 
 .motion-toggle[aria-pressed='true']::after {
   content: 'Увімкнути анімацію';
-}
-
-.sound-toggle::after {
-  content: 'Увімкнути звук';
-}
-
-.sound-toggle[aria-pressed='true']::after {
-  content: 'Вимкнути звук';
 }
 
 .media__button:is(:hover, :focus-visible):not([data-tip='off'])::after {

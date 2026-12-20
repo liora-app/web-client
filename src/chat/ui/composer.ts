@@ -7,20 +7,26 @@
 //   the field grows with its text (field-sizing: content, the scrollHeight fallback below).
 
 import { CONTENT_COUNTER_FROM, MAX_CONTENT, codePoints } from '../core/limits'
-import { SAY_ALREADY, SAY_INSERTED, counter } from './copy'
-import { byEl, finePointer, setAttr, setText, show } from './dom'
+import { SAY_INSERTED, counter, moodSentence } from './copy'
+import { byEl, finePointer, fromTemplate, setAttr, setText, show } from './dom'
 
 export type ComposerMode = 'send' | 'stop'
+const emptyChoices = () => ({ starter: new Set<string>(), mood: new Set<string>() })
+type Choices = ReturnType<typeof emptyChoices>
+
+// The chat API takes a single user message. Keep its context out of the editable draft.
+function contextText({ starter, mood }: Choices): string {
+  return [mood.size ? moodSentence([...mood].join(', ')) : '', ...starter].filter(Boolean).join('\n')
+}
 
 export type Composer = Readonly<{
   value(): string
   clear(): void
+  sent(): void
   put(text: string): void
-  /** A starter's words: into the field (after what is there), the caret at the end. The focus goes
-   *  there on a fine pointer only — on a phone it would pop the keyboard over the page, so there the
-   *  live region says where the words went (WCAG 4.1.3). Words the field already ends with are not
-   *  put twice. */
-  insert(text: string): void
+  toggleStarter(text: string): void
+  clearStarters(): void
+  addMoods(words: readonly string[]): void
   focus(): void
   setPlaceholder(text: string): void
   /** send: «Надіслати» (aria-disabled while empty or blocked); stop: «Зупинити відповідь». */
@@ -39,6 +45,13 @@ export function createComposer(
   const button = byEl<HTMLButtonElement>('composer-send', root)
   const count = byEl('composer-count', root)
   const keys = root.querySelector<HTMLElement>('.composer__keys')!
+  const choices = byEl('choices', root)
+  const kinds = ['starter', 'mood'] as const
+  const done = byEl('choices-done', root)
+  const tools = byEl('composer-tools', root)
+  let selected = emptyChoices()
+  let pending = emptyChoices()
+  const value = (): string => [contextText(selected), input.value].filter(Boolean).join('\n')
   let mode: ComposerMode = 'send'
   let blocked = false
   const autoSize = !CSS.supports('field-sizing', 'content')
@@ -50,7 +63,7 @@ export function createComposer(
   }
 
   const refresh = (): void => {
-    const text = input.value
+    const text = value()
     const length = codePoints(text)
     const over = length > MAX_CONTENT
     show(count, length >= CONTENT_COUNTER_FROM)
@@ -72,9 +85,59 @@ export function createComposer(
 
   const describe = (): void => {
     // The key hint is true only for a fine pointer.
-    setAttr(input, 'aria-describedby', finePointer() ? 'composer-keys composer-note' : 'composer-note')
+    const ids = Array.from(choices.querySelectorAll('span'), (label) => label.id)
+    if (finePointer()) ids.push('composer-keys')
+    ids.push('composer-note')
+    setAttr(input, 'aria-describedby', ids.join(' '))
     setAttr(input, 'enterkeyhint', finePointer() ? 'send' : 'enter')
     show(keys, finePointer())
+  }
+
+  const renderChoices = (): void => {
+    choices.replaceChildren()
+    for (const kind of kinds) {
+      for (const text of selected[kind]) {
+        const chip = fromTemplate<HTMLButtonElement>('choice')
+        chip.querySelector(`[data-icon]:not([data-icon="${kind}"])`)?.remove()
+        const label = chip.querySelector('span')!
+        label.id = `choice-${choices.childElementCount}`
+        label.textContent = kind === 'mood' ? `Настрій · ${text}` : text
+        chip.setAttribute('aria-label', `Прибрати «${label.textContent}»`)
+        chip.addEventListener('click', () => {
+          selected[kind].delete(text)
+          renderChoices()
+          const target = finePointer() ? input : tools
+          target.focus({ preventScroll: true })
+        })
+        choices.append(chip)
+      }
+    }
+    for (const option of root.querySelectorAll('.starter')) {
+      setAttr(option, 'aria-pressed', String(selected.starter.has(option.textContent ?? '')))
+    }
+    show(done, selected.starter.size > 0)
+    show(choices, choices.childElementCount > 0)
+    describe()
+    refresh()
+  }
+
+  const finishChoice = (): void => {
+    if (finePointer()) input.focus()
+    else {
+      tools.focus({ preventScroll: true })
+      say(SAY_INSERTED)
+    }
+  }
+  done.addEventListener('click', () => {
+    done.closest<HTMLElement>('[popover]')?.hidePopover()
+    finishChoice()
+  })
+
+  const reset = (): void => {
+    selected = emptyChoices()
+    input.value = ''
+    grow()
+    renderChoices()
   }
 
   input.addEventListener('input', () => {
@@ -101,30 +164,41 @@ export function createComposer(
 
   return {
     element: root,
-    value: () => input.value,
+    value,
     clear() {
-      input.value = ''
-      grow()
-      refresh()
+      pending = emptyChoices()
+      reset()
+    },
+    sent() {
+      // Keep only the choices for «Змінити» on a stopped or failed turn.
+      pending = selected
+      reset()
     },
     put(text) {
-      input.value = text
+      const prefix = contextText(pending)
+      const restore = prefix !== '' && (text === prefix || text.startsWith(prefix + '\n'))
+      selected = restore ? pending : emptyChoices()
+      pending = emptyChoices()
+      input.value = restore ? text.slice(prefix.length + 1) : text
       grow()
-      refresh()
+      renderChoices()
       input.focus()
     },
-    insert(text) {
-      const before = input.value.trimEnd()
-      const already = before.endsWith(text)
-      if (!already) input.value = before === '' ? text : `${before} ${text}`
-      grow()
-      refresh()
-      if (finePointer()) {
-        input.focus()
-        input.setSelectionRange(input.value.length, input.value.length)
-      } else {
-        say(already ? SAY_ALREADY : SAY_INSERTED)
-      }
+    toggleStarter(text) {
+      if (!selected.starter.delete(text)) selected.starter.add(text)
+      renderChoices()
+      choices.scrollTop = 0
+    },
+    clearStarters() {
+      if (!selected.starter.size) return
+      selected.starter.clear()
+      renderChoices()
+    },
+    addMoods(words) {
+      for (const word of words) selected.mood.add(word)
+      renderChoices()
+      choices.scrollTop = choices.scrollHeight
+      finishChoice()
     },
     focus: () => input.focus(),
     setPlaceholder(text) {

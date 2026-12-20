@@ -26,8 +26,7 @@ export function scenarioAbout(scenario: ScenarioOut): string {
   return SCENARIO_ABOUT[scenario.id] ?? scenario.description
 }
 
-/** Ways to begin, per scenario (spec §3.6): a chip puts the words into the field — the person
- *  edits them and sends, nothing goes by itself. An id without its own list shows none. */
+/** Optional context for the first message. An id without its own list shows none. */
 const STARTERS: Readonly<Record<string, readonly string[]>> = {
   free: ['Хочу виговоритися', 'Мене дещо зачепило', 'Не йде з голови'],
   situation: ['Сьогодні сталося ось що:', 'Мене зачепили слова', 'Досі не можу відпустити'],
@@ -387,11 +386,8 @@ export function secondsWord(n: number): string {
 export const sayRetry = (seconds: number): string => `Пробуємо ще раз через ${seconds} ${secondsWord(seconds)}`
 export const sayTheses = (n: number): string => `Тези готові: ${n}`
 export const SAY_SAVED = 'Збережено в щоденник'
-/** A starter or «Додати до розмови» on a touch screen: the words went into the field, the focus did
- *  not follow them (it would pop the keyboard), so this is all a screen reader hears of it. */
-export const SAY_INSERTED = 'Додано в поле повідомлення'
-/** The same words pressed again: they end the field already and are not put twice. */
-export const SAY_ALREADY = 'Ці слова вже є в полі повідомлення'
+/** On touch the focus stays outside the field to avoid opening the keyboard. */
+export const SAY_INSERTED = 'Додано над полем повідомлення'
 /** Another week of the diary, once it is in: its range (or «Цей тиждень») and its count —
  *  «12–18 жовтня. 2 збережені записи», «Цей тиждень. Збережених записів немає.» */
 export const sayWeek = (title: string, count: string): string => `${title}. ${count}`
@@ -550,7 +546,7 @@ export const BREATH_DONE = 'Хвилина минула.'
 export const groundProgress = (step: number, of: number): string => `Крок ${step} з ${of}`
 
 export const MOOD_TITLE: Readonly<Record<'before' | 'after', string>> = { before: 'Як ви зараз?', after: 'А зараз?' }
-/** «Додати до розмови»: into the field, never sent by itself. */
+/** Only include the chosen mood when the person explicitly adds it and sends the message. */
 export const moodSentence = (word: string): string => `Зараз у мене — ${word}.`
 /** The end of a conversation (§3.13): before → after in words, no «краще/гірше». */
 export const moodLine = (before: string, after: string | null): string =>

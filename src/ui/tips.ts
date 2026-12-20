@@ -1,4 +1,4 @@
-// The small labels under the header's round buttons — «Пауза анімації», «Увімкнути звук», «Вигляд»:
+// The small labels under the header's round buttons — «Пауза анімації», «Вигляд»:
 // a CSS ::after shown on hover and on keyboard focus (layout.css). The button's accessible name is
 // its own aria-label; the label is for the eye. WCAG 1.4.13 «Content on Hover or Focus»:
 // - dismissible: Esc hides the label of the button under the pointer or with the focus, moving

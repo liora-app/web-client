@@ -566,7 +566,7 @@ html[data-screen='crisis'] .chat__scene {
   .chat-header .media {
     grid-column: span 2;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.125rem;
     padding: 0;
     border: 0;
@@ -705,19 +705,20 @@ html[data-screen='crisis'] .chat__scene {
   box-shadow: none;
 }
 
-/* The open workspace keeps the same sky, typography, and glass controls. */
-html[data-screen='chat'] {
+/* Keep the sky visible while session checks run, including the frame before JS starts. */
+html:is(:not([data-screen]), [data-screen='booting'], [data-screen='chat']) {
   --band-h: 0px;
   --scene-h: 0px;
   --sheet-cap: 0px;
 }
 
-html[data-screen='chat'] :is(.chat__scene, .ai-chip--sheet, .ai-chip--header, .chat-header .journal-toggle),
-html[data-screen='chat'] .chat__text::before {
+html:is(:not([data-screen]), [data-screen='booting']) .chat-header .character-toggle,
+html:is(:not([data-screen]), [data-screen='booting'], [data-screen='chat']) :is(.chat__scene, .ai-chip--sheet, .ai-chip--header, .chat-header .journal-toggle),
+html:is(:not([data-screen]), [data-screen='booting'], [data-screen='chat']) .chat__text::before {
   display: none;
 }
 
-html[data-screen='chat'] .chat__text {
+html:is(:not([data-screen]), [data-screen='booting'], [data-screen='chat']) .chat__text {
   --screen-top: clamp(1.5rem, 5.5svh, 3.5rem);
   --sheet-pad: 0px;
   width: min(calc(100% - 2rem), clamp(46rem, 50vw, 60rem));
@@ -727,7 +728,7 @@ html[data-screen='chat'] .chat__text {
   overflow: visible;
 }
 
-html[data-screen='chat'] :is(.session, .composer)::before {
+html[data-screen='chat'] .session::before {
   background-color: var(--color-bg);
   background-image: var(--sky-image);
   background-attachment: fixed;
@@ -776,7 +777,7 @@ html[data-screen='chat'] :is(.session, .composer)::before {
 
 @media (max-width: 63.99em) {
   html[data-screen='chat'] .chat-header:not(:has(.character-toggle)) {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   html[data-screen='chat'] .chat-header:not(:has(.character-toggle)) .help-link {
@@ -788,7 +789,7 @@ html[data-screen='chat'] :is(.session, .composer)::before {
   }
 
   html[data-screen='chat'] .chat-header:not(:has(.character-toggle)) .media {
-    grid-column: span 4;
+    grid-column: span 2;
   }
 }
 
@@ -813,15 +814,17 @@ html[data-screen='chat'] :is(.session, .composer)::before {
   .chat-rail {
     position: fixed;
     z-index: 8;
-    inset: var(--header-h) auto 0 0;
-    width: var(--rail-width);
+    inset: calc(var(--header-h) + 1.25rem) auto 1.25rem 1rem;
+    width: calc(var(--rail-width) - 1.75rem);
     flex-direction: column;
     justify-content: flex-start;
     gap: 0.9rem;
-    padding: clamp(1rem, 3.5svh, 2rem) 0.9rem 1.25rem;
+    padding: 1rem 0.85rem 1.25rem;
     overflow: auto;
-    border-inline-end: 1px solid var(--color-glass-edge);
+    border: 1px solid var(--color-glass-edge);
+    border-radius: 1.5rem;
     background: var(--color-sheet-solid);
+    box-shadow: 0 0.75rem 2.5rem color-mix(in srgb, var(--color-text) 7%, transparent);
   }
 
   .chat-rail .button {
@@ -2093,15 +2096,25 @@ html[data-motion='on'] .more[open] .more__body {
     border-color var(--dur-1) var(--ease-standard);
 }
 
-/* «↓»: the words go down into the field. Drawn, not said: the name is the words alone. */
+/* A starter attaches to the next message. */
 .starter::after {
-  content: '↓' / '';
+  content: '+' / '';
+  margin-inline-start: auto;
   flex: none;
   font-size: 0.875em;
 }
 
 .starter:hover {
   background: var(--color-hover);
+}
+
+.starter[aria-pressed='true'] {
+  background: var(--color-accent-tint);
+  border-style: solid;
+}
+
+.starter[aria-pressed='true']::after {
+  content: '✓' / '';
 }
 
 .starter:focus-visible {
@@ -2466,7 +2479,7 @@ html[data-motion='on'] .session:not([hidden]) {
    has no name (G2). The disc is decoration (.said__mark); the words stand on it, in its cell. */
 .said {
   display: grid;
-  grid-template-columns: 1.625rem minmax(0, 1fr);
+  grid-template-columns: 2rem minmax(0, 1fr);
   grid-template-areas:
     'mark .'
     'body body';
@@ -2479,10 +2492,10 @@ html[data-motion='on'] .session:not([hidden]) {
 .said__mark {
   grid-area: mark;
   position: relative;
-  width: 1.625rem;
-  height: 1.625rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
-  background: var(--color-accent);
+  background: var(--mascot-image) center / contain no-repeat;
 }
 
 /* The answer being written: a ring around the disc, breathing only with motion. */
@@ -2900,26 +2913,41 @@ html[data-motion='on'] .talk:not(.talk--stale) > .said--in {
 
 .composer {
   position: sticky;
+  container-type: scroll-state;
   bottom: var(--kb, 0px);
   z-index: 6;
   margin-top: 0.5rem;
   padding: 0.75rem 0 1rem;
 }
 
-/* The band under the field: the sheet's own paint from edge to edge of the sheet (it clips the
-   rest), and above it a long fade (4rem, a mask: the paint's sky is fixed) — the transcript
-   dissolves into the sheet instead of meeting an edge. */
+/* Cover text scrolling under the sticky controls with a viewport-wide slice of the same sky. */
 .composer::before {
   content: '';
-  position: absolute;
+  position: fixed;
   z-index: -1;
-  top: calc(-1 * var(--fade-bottom));
-  bottom: 0;
-  left: calc(-1 * var(--sheet-pad));
-  right: calc(-1 * var(--sheet-pad));
+  inset: auto 0 0;
+  height: calc(var(--composer-h) + var(--kb, 0px) + var(--fade-bottom));
+  background: var(--color-bg);
+  background-image: var(--sky-edge), var(--sky-stars), var(--sky-image);
+  background-size: 100% 100lvh;
+  background-position: center bottom;
   -webkit-mask-image: linear-gradient(transparent, #000 var(--fade-bottom));
   mask-image: linear-gradient(transparent, #000 var(--fade-bottom));
   pointer-events: none;
+}
+
+/* At rest the actual page background shows through, with no second painted rectangle. */
+@container not scroll-state(stuck: bottom) {
+  .composer::before {
+    content: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .composer::before {
+    background: Canvas;
+    mask: none;
+  }
 }
 
 /* The chat screen ends with the composer: no strip of the sheet under its band at the end. */
@@ -3076,6 +3104,56 @@ html[data-talk='off'] .screen--chat > .nosave {
   }
 }
 
+.composer__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  max-height: clamp(3rem, 18svh, 8.75rem);
+  overflow-y: auto;
+  padding: 0.25rem;
+  margin-inline: -0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.composer__choice {
+  cursor: pointer;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(var(--color-accent-tint), var(--color-accent-tint)), var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.composer__choice:hover {
+  background: var(--color-surface);
+}
+
+.composer__choice:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--radius-pill);
+}
+
+.composer__choice svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* A pill: «Інструменти» on the left, «Надіслати» on the right, both inside the field. */
 .composer__field {
   position: relative;
@@ -3206,13 +3284,13 @@ html[data-motion='on'] :is(.composer__send, .composer__tools):active {
   stroke-linejoin: round;
 }
 
-/* The existing presence and tools share the round control next to Send. */
+/* Tools stay at the field's leading edge; the character keeps its place beside Send. */
 .screen--chat .composer__field .composer__input {
-  padding-inline: 1rem 6.6rem;
+  padding-inline: 58px 6.6rem;
 }
 
 .screen--chat .composer__field .composer__tools {
-  inset-inline: auto 3.35rem;
+  inset-inline: 6px auto;
   display: grid;
   width: 2.75rem;
   height: 2.75rem;
@@ -3235,7 +3313,7 @@ html[data-motion='on'] :is(.composer__send, .composer__tools):active {
 }
 
 .composer__presence .presence {
-  --slot: 3.1rem;
+  --slot: inherit;
   position: static;
   translate: none;
 }
@@ -3256,14 +3334,13 @@ html[data-motion='on'] :is(.composer__send, .composer__tools):active {
 }
 
 .composer__presence .presence__state,
-html[data-character='off'] .composer__presence,
-html[data-character='on'] .composer__field .composer__tools > svg {
+html[data-character='off'] .composer__presence {
   display: none;
 }
 
 #composer-tools {
   width: min(21rem, calc(100vw - 2rem));
-  max-height: min(65svh, 25rem);
+  max-height: min(65svh, 36rem);
   overflow-y: auto;
 }
 
@@ -3291,12 +3368,6 @@ html[data-character='on'] .composer__field .composer__tools > svg {
 
 #composer-tools .character-toggle .header-word {
   display: inline;
-}
-
-@supports (position-area: top) {
-  html[data-screen='chat'] #composer-tools:popover-open {
-    position-area: top span-left;
-  }
 }
 
 @media (max-width: 63.99em) {
@@ -3342,7 +3413,7 @@ html[data-motion='on'] .composer__send svg {
   padding: 0.4rem;
 }
 
-.composer__tools {
+.composer {
   anchor-name: --composer-tools;
 }
 
@@ -3354,6 +3425,7 @@ html[data-motion='on'] .composer__send svg {
   #composer-tools:popover-open {
     inset: auto;
     position-area: top span-right;
+    max-height: min(65svh, 36rem, 100% - 1rem);
     position-try-fallbacks: flip-block;
     margin: 0.5rem 0;
   }
@@ -3438,10 +3510,8 @@ html[data-motion='on'] .composer__send svg {
   font-variant-numeric: tabular-nums;
 }
 
-/* At 320 px the line breaks at a «·» anyway: ⓘ stays beside it, not alone on a third line. The
-   empty field keeps one line too: its placeholder a size smaller and 4 px more room each side (the
-   buttons' circles leave air around their icons), or «Пишіть, як думаєте…» wraps beside a classic
-   scrollbar and the empty field opens two lines tall. What is typed keeps its 17 px. */
+/* At 320 px keep the prompt on one line beside the mascot, with both 44 px
+   buttons and the 17 px draft intact. Keep ⓘ beside the disclosure. */
 @media (max-width: 22.5em) {
   .composer__meta {
     flex-wrap: nowrap;
@@ -3451,13 +3521,22 @@ html[data-motion='on'] .composer__send svg {
     min-width: 0;
   }
 
-  /* (0,2,0): over the phone's padding further down. */
-  .composer__field .composer__input {
-    padding-inline: 52px;
+  .composer__field {
+    margin-inline: -0.5rem;
+  }
+
+  .composer__presence {
+    --slot: 2rem;
+    inset-inline-end: 49px;
+    bottom: 10px;
+  }
+
+  .screen--chat .composer__field .composer__input {
+    padding-inline-end: calc(49px + 2rem + 4px);
   }
 
   .composer__input::placeholder {
-    font-size: 1rem;
+    font-size: 0.9375rem;
   }
 }
 
@@ -3611,6 +3690,14 @@ html[data-motion='on'] .jump:not([hidden]) {
     left: 4px;
   }
 
+  .screen--chat .composer__field .composer__tools {
+    inset-inline-start: 4px;
+  }
+
+  .screen--chat .composer__field .composer__input {
+    padding-inline-start: 54px;
+  }
+
   .composer__meta {
     margin-top: 0.4rem;
   }
@@ -3655,7 +3742,7 @@ html[data-kb] .composer {
 }
 
 html[data-kb] .composer::before {
-  top: -0.75rem;
+  --fade-bottom: 0.75rem;
 }
 
 html[data-kb] .composer__keys {
@@ -3685,7 +3772,7 @@ html[data-kb] .composer__keys {
   }
 
   .composer::before {
-    top: -0.75rem;
+    --fade-bottom: 0.75rem;
   }
 
   .composer__keys {
@@ -5298,6 +5385,16 @@ html[data-motion='on'] :is(.confirm, .sheet--side, .sheet--pick)[open]::backdrop
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-on-accent);
+}
+
+.mood__word[aria-checked='true']::before {
+  content: '✓' / '';
+  margin-right: 0.375rem;
+}
+
+[data-el='mood-selection'] {
+  color: var(--color-text-dim);
+  font-size: 0.9375rem;
 }
 
 .mood__actions {

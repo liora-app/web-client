@@ -8,7 +8,6 @@ import type { GlControl } from '../../gl/core/boot'
 import type { PresenceHandle } from '../../gl/presence'
 import type { CharacterControl } from '../../ui/character'
 import type { SkyControl } from '../../ui/sky'
-import type { SoundControl } from '../../ui/sound'
 import { skipThemeTransition } from '../../ui/theme'
 import type { ThemePicker } from '../../ui/theme-picker'
 import { maskPausedLineInline } from '../core/helplines'
@@ -50,7 +49,6 @@ export type ViewDeps = Readonly<{
   gl: GlControl<PresenceHandle> | null
   /** «Персонаж»: hidden, the light runs nowhere (src/ui/character.ts). */
   character: CharacterControl | null
-  sound: SoundControl | null
   sky: SkyControl | null
   theme: ThemePicker | null
   /** The page's one polite live region (announcer.ts), for what a screen does where the focus is
@@ -58,7 +56,7 @@ export type ViewDeps = Readonly<{
   say: (text: string) => void
 }>
 
-export function createView(dispatch: (action: Action) => void, { gl, character, sound, sky, theme, say }: ViewDeps): View {
+export function createView(dispatch: (action: Action) => void, { gl, character, sky, theme, say }: ViewDeps): View {
   const html = document.documentElement
   const main = document.querySelector<HTMLElement>('main')!
   const account = document.querySelector<HTMLElement>('.account-toggle')!
@@ -77,9 +75,8 @@ export function createView(dispatch: (action: Action) => void, { gl, character, 
     Array.from(document.querySelectorAll<HTMLElement>('[data-screen]')).map((section) => [section.dataset.screen!, section]),
   )
 
-  const presence: PresenceView = createPresence(presenceRoot, gl, sound)
-  // The self-help tools (§3.13) put a mood sentence into the field: the chat screen's composer,
-  // created just below.
+  const presence: PresenceView = createPresence(presenceRoot, gl)
+  // The mood dialog can attach a choice to the composer created below.
   const tools = createTools(dispatch, () => chat.composer)
   const dialogs = createDialogs(dispatch, tools)
   const chat = chatScreen(dispatch, () => presence.pulse(), () => presence.listen(), say)
@@ -115,7 +112,7 @@ export function createView(dispatch: (action: Action) => void, { gl, character, 
     if (presenceRoot.parentElement !== mount) mount.append(presenceRoot)
     if (docked && characterToggle.parentElement !== composerMenu) composerMenu.append(characterToggle)
     if (!docked && characterToggle.parentElement === composerMenu) account.before(characterToggle)
-    const live = (character?.shown() ?? true) && state.s !== 'crisis' && (state.s === 'chat' ? docked : WIDE.matches)
+    const live = (character?.shown() ?? true) && state.s !== 'booting' && state.s !== 'crisis' && (state.s === 'chat' ? docked : WIDE.matches)
     gl?.setActive(live)
     // Renders come with every token: touch the attributes only when they change.
     setAttr(html, 'data-talk', talking ? 'on' : 'off')
@@ -229,7 +226,7 @@ export function createView(dispatch: (action: Action) => void, { gl, character, 
     screens[s].render(model, changed)
     dialogs.sync(model, changed)
     tools.sync(model)
-    presence.sync(model, dialogs.helpOpen())
+    presence.sync(model)
     syncSlot(model)
 
     // The first paint keeps the browser's focus; any later screen takes it — `booting` again (after

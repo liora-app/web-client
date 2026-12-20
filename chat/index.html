@@ -13,6 +13,7 @@
     <meta name="robots" content="noindex" />
     <meta name="description" content="Розмова з AI, а не з людиною. Не терапія й не медична допомога." />
     <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="/src/styles/chat-page.css" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body class="chat-page">
@@ -36,8 +37,7 @@
       <p class="ai-chip ai-chip--header"><span class="ai-chip__ai">AI</span><span class="visually-hidden"> · </span>не людина</p>
 
       <div class="site-header__actions">
-        <!-- «Вигляд» (src/ui/theme-picker.ts): a menu button, not in .media (that group is motion and
-             sound). Hidden without JS. -->
+        <!-- «Вигляд» (src/ui/theme-picker.ts): a menu button, separate from animation controls. Hidden without JS. -->
         <div class="theme-pick" data-theme-pick hidden>
           <button class="theme-toggle" type="button" data-theme-toggle data-choice="system" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" aria-label="Вигляд: як у системі">
             <svg class="theme-toggle__icon theme-toggle__auto" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="5.25" /><path class="theme-toggle__half" d="M8 2.75a5.25 5.25 0 0 1 0 10.5z" /></svg>
@@ -52,21 +52,17 @@
           </div>
         </div>
         <!-- Opens the help dialog over the page: a link to /#safety would wipe the conversation. -->
-        <button class="help-link" type="button" data-act="help" aria-haspopup="dialog" aria-controls="help-dialog"><svg class="help-link__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.2 2.5 3.6 2.8c-.6.1-1 .6-1 1.2.2 5.3 4.1 9.2 9.4 9.4.6 0 1.1-.4 1.2-1l.3-1.6c.1-.5-.2-1-.7-1.2l-1.9-.7c-.4-.2-.9 0-1.2.3l-.7.8a8 8 0 0 1-3.5-3.5l.8-.7c.3-.3.5-.8.3-1.2l-.7-1.9c-.2-.5-.7-.8-1.2-.7Z" /></svg>Якщо важко<span class="help-link__numbers" aria-hidden="true">112 · 103</span><span class="visually-hidden">: контакти допомоги, 112 і 103</span></button>
+        <button class="help-link" type="button" data-act="help" aria-haspopup="dialog" aria-controls="help-dialog"><svg class="help-link__icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.2 2.5 3.6 2.8c-.6.1-1 .6-1 1.2.2 5.3 4.1 9.2 9.4 9.4.6 0 1.1-.4 1.2-1l.3-1.6c.1-.5-.2-1-.7-1.2l-1.9-.7c-.4-.2-.9 0-1.2.3l-.7.8a8 8 0 0 1-3.5-3.5l.8-.7c.3-.3.5-.8.3-1.2l-.7-1.9c-.2-.5-.7-.8-1.2-.7Z" /></svg>Якщо важко<span class="help-link__numbers" aria-hidden="true">112 · 103</span><span class="visually-hidden">: контакти допомоги, 112 і 103</span></button>
         <button class="journal-toggle" type="button" data-act="journal-open" data-el="journal-toggle" aria-label="Щоденник" hidden>
           <svg class="journal-toggle__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.25 2.75h7.5a2 2 0 0 1 2 2v8.5h-7.5a2 2 0 0 1-2-2z" /><path d="M5.75 5.75h4.5M5.75 8.25h3" /></svg>
           <span class="header-word" aria-hidden="true">Щоденник</span>
         </button>
-        <!-- The landing's control for what moves and what sounds (src/ui/motion.ts, src/ui/sound.ts). -->
-        <div class="media" role="group" aria-label="Анімація і звук">
+        <!-- The same animation control as on the landing (src/ui/motion.ts). -->
+        <div class="media" role="group" aria-label="Анімація">
           <button class="media__button motion-toggle" type="button" data-motion-toggle aria-pressed="false" aria-label="Пауза анімації" hidden>
             <svg class="media__icon motion-toggle__pause" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3.5v9M11 3.5v9" /></svg>
             <svg class="media__icon motion-toggle__play" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.5 3.5l7 4.5-7 4.5z" /></svg>
             <span class="header-word" aria-hidden="true">Пауза</span>
-          </button>
-          <button class="media__button sound-toggle" type="button" data-sound-toggle aria-pressed="false" aria-label="Звук" hidden>
-            <span class="sound-toggle__wave" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-            <span class="header-word" aria-hidden="true">Звук</span>
           </button>
         </div>
         <!-- «Персонаж» (src/ui/character.ts): the character shown or hidden, remembered in this browser. A
@@ -432,10 +428,9 @@
                   <li><button type="button" data-act="pause-hide">Сховати</button></li>
                 </ul>
               </div>
+              <div class="composer__choices" data-el="choices" role="group" aria-label="До повідомлення для AI" hidden></div>
               <label class="visually-hidden" for="composer-input">Ваше повідомлення для AI</label>
               <div class="composer__field">
-                <textarea class="composer__input" id="composer-input" rows="1" autocomplete="off" placeholder="Пишіть, як думаєте…" aria-describedby="composer-note"></textarea>
-                <div class="composer__presence" data-composer-presence aria-hidden="true"></div>
                 <button class="composer__tools" type="button" popovertarget="composer-tools" aria-label="Інструменти" data-el="composer-tools">
                   <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 4.75v10.5M4.75 10h10.5" /></svg>
                 </button>
@@ -444,6 +439,7 @@
                   <div class="starters-row" data-el="starters-row" hidden>
                     <p class="starters__label" id="starters-label">Почати зі слів</p>
                     <div class="starters" role="group" aria-labelledby="starters-label" data-el="starters" hidden></div>
+                    <button class="button button--secondary button--small" type="button" data-el="choices-done" hidden>Готово</button>
                   </div>
                   <button class="composer__menu-item" type="button" data-act="tool" data-tool="breathe" aria-haspopup="dialog">
                     <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="2.75" /><circle cx="10" cy="10" r="6.5" /></svg>
@@ -462,6 +458,8 @@
                     <span>В укритті</span>
                   </button>
                 </div>
+                <textarea class="composer__input" id="composer-input" rows="1" autocomplete="off" placeholder="Пишіть, як думаєте…" aria-describedby="composer-note"></textarea>
+                <div class="composer__presence" data-composer-presence aria-hidden="true"></div>
                 <button class="composer__send" type="button" aria-label="Надіслати" aria-disabled="true" data-el="composer-send">
                   <svg class="composer__arrow" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9" /></svg>
                   <svg class="composer__stop" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="6" y="6" width="8" height="8" rx="1.5" /></svg>
@@ -990,13 +988,13 @@
 
     <dialog class="sheet sheet--tool mood" id="mood-dialog" aria-labelledby="mood-title" data-dialog="mood">
       <div class="sheet__head">
-        <p class="sheet__kicker">Лише на цій сторінці</p>
+        <p class="sheet__kicker">Ваш стан</p>
         <button class="sheet__close" type="button" data-act="close">Пропустити</button>
       </div>
       <!-- The head stays put; what is under it scrolls on a short screen. -->
       <div class="tool__body">
         <h2 class="sheet__title" id="mood-title" data-el="mood-title">Як ви зараз?</h2>
-        <p id="mood-hint">Оберіть, що ближче.</p>
+        <p id="mood-hint" data-el="mood-hint">Можна обрати кілька станів.</p>
         <!-- Energy × pleasantness: the top row has more energy, the right column is pleasant. Each cell
              says it in words, not by colour alone. One of four: a radio group (APG) — one stop in the Tab
              order, the arrows move and choose, a second press keeps the choice. -->
@@ -1009,9 +1007,9 @@
         <!-- The words of each cell come from the core's dictionary (src/chat/core/selfhelp.ts), put here
              once when the page starts. -->
         <div class="mood__words" data-el="mood-words"></div>
+        <p data-el="mood-selection" hidden></p>
         <div class="mood__actions" data-el="mood-actions" hidden>
           <button class="button button--primary" type="button" data-act="mood-done">Готово</button>
-          <button class="button button--secondary" type="button" data-act="mood-add" data-el="mood-add">Додати до розмови</button>
         </div>
       </div>
     </dialog>
@@ -1203,8 +1201,16 @@
       </li>
     </template>
 
+    <template data-tpl="choice">
+      <button type="button" class="composer__choice">
+        <svg data-icon="starter" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v10H9l-4 3v-3H3zM6 8h8M6 11h5" /></svg>
+        <svg data-icon="mood" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M7 8v.5M13 8v.5M7 12q3 3 6 0" /></svg>
+        <span></span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+      </button>
+    </template>
     <template data-tpl="starter">
-      <button class="starter" type="button" data-act="starter"></button>
+      <button class="starter" type="button" data-act="starter" aria-pressed="false"></button>
     </template>
 
     <template data-tpl="scenario">

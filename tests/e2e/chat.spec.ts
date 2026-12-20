@@ -26,7 +26,6 @@ import {
   NEED_RECORDS,
   REVISIT_EMPTY,
   REVISIT_GONE_BLOCK,
-  SAY_ALREADY,
   SAY_INSERTED,
   SERVER_DOWN,
   TOO_LARGE_BLOCK,
@@ -2151,21 +2150,16 @@ test.describe('page life', () => {
 // ── Help ─────────────────────────────────────────────────────────────────────────────────────
 
 test.describe('help', () => {
-  test('#51 «Якщо важко» opens over a running answer without cutting it; the lines come sanitized; the sound goes quiet', async ({ page, api, browserName }) => {
+  test('#51 «Якщо важко» opens over a running answer without cutting it; the lines come sanitized', async ({ page, api }) => {
     const stream = await streamTurns(page)
     await openChat(page)
-    const sound = browserName === 'chromium'
-    if (sound) {
-      await page.locator('[data-sound-toggle]').click()
-      await expect(html(page)).toHaveAttribute('data-sound', 'on')
-    }
+    await expect(page.locator('[data-sound-toggle]')).toHaveCount(0)
     await send(page, USER)
     await stream.requests(1)
     await stream.write(meta() + token(PARTIAL[0]!))
     await page.locator('.help-link').click()
     const help = page.locator('#help-dialog')
     await expect(help).toBeVisible()
-    if (sound) await expect(html(page)).toHaveAttribute('data-sound', 'muted')
     await expectSafeLines(help.locator('[data-el="help-lines"]'))
     await expect(help.locator('[data-el="help-kept"]')).toBeVisible()
     await expect(help.locator('a[href="tel:112"]')).toHaveCount(1)
@@ -2183,7 +2177,6 @@ test.describe('help', () => {
     await expect(page.locator('.help-link')).toBeFocused()
     await answered(page, 1)
     await expect(aiMessages(page).nth(1).locator('.said__text')).toHaveText(PARTIAL.slice(0, 2).join(''))
-    if (sound) await expect(html(page)).toHaveAttribute('data-sound', 'on')
   })
 })
 
@@ -2365,10 +2358,11 @@ test.describe('layout', () => {
     // ≈ 360 px: the disclosure under the field breaks only at «·» — «не терапія» stays whole.
     await page.setViewportSize({ width: 360, height: 640 })
     expect(await page.locator('.composer__ai span').evaluateAll((spans) => spans.map((span) => span.getClientRects().length))).toEqual([1, 1, 1])
-    // A reply on a phone (§3.7.2): the small light and «AI» on one row, the text from the column's edge.
+    // The Liora icon stays above the answer, with the AI author still named for screen readers.
     const answer = aiMessages(page).nth(1)
-    const [mark, who, body] = await Promise.all(['.said__mark', '.said__who', '.said__body'].map((part) => answer.locator(part).boundingBox()))
-    expect(Math.abs(mark!.y + mark!.height / 2 - (who!.y + who!.height / 2))).toBeLessThan(3)
+    const [mark, body] = await Promise.all(['.said__mark', '.said__body'].map((part) => answer.locator(part).boundingBox()))
+    await expect(answer.locator('.said__who')).toHaveText('AI')
+    await expect(answer.locator('.said__mark')).toHaveCSS('background-image', /liora-(?:light|dark)\.png/)
     expect(Math.abs(body!.x - mark!.x)).toBeLessThan(1)
     await toReview(page)
     // A 40-character tag without a space wraps inside its pill; «Прибрати тег» stays on the screen.
@@ -2479,7 +2473,7 @@ test.describe('layout', () => {
   })
 
   // ADR-013: the phone's header is two rows in one capsule — the mark and «Якщо важко», then the tiles
-  // «Щоденник», «Пауза», «Звук», «Вигляд», «Персонаж», «Акаунт»: every one inside 320 px, none over
+  // «Щоденник», «Пауза», «Вигляд», «Персонаж», «Акаунт»: every one inside 320 px, none over
   // another.
   test('#43b the /chat/ header fits at 320 and 360 px with the help numbers and every header control', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile', 'one engine is enough for the fit')
@@ -2493,7 +2487,7 @@ test.describe('layout', () => {
       // name kept for screen readers.
       await expect(page.locator('.chat-header .help-link__numbers'), `${width} px`).toBeVisible()
       await expect(page.locator('.chat-header .brand'), `${width} px`).toHaveAccessibleName(/Liora/)
-      const selectors = ['.brand', '.help-link', '.motion-toggle', '.sound-toggle', '.theme-toggle', '.account-toggle']
+      const selectors = ['.brand', '.help-link', '.motion-toggle', '.theme-toggle', '.account-toggle']
       const boxes: { x: number; y: number; width: number; height: number }[] = []
       for (const selector of selectors) {
         const box = await page.locator(`.site-header ${selector}`).boundingBox()
@@ -2788,7 +2782,7 @@ test.describe('presentation', () => {
     await expect(page.locator('[data-el="crisis-talk"] [data-act="copy-reply"], [data-el="crisis-talk"] .said__meta')).toHaveCount(0)
   })
 
-  test('#58 a starter puts its words into the field and sends nothing; each scenario has its own; gone after the first message', async ({ page, api }) => {
+  test('#58 several starters sit above the unchanged draft and are only sent with it', async ({ page, api }) => {
     await openChat(page)
     const box = page.locator('[data-el="starters"]')
     const chips = box.locator('button.starter')
@@ -2799,20 +2793,27 @@ test.describe('presentation', () => {
     await expect(page.locator('.starters__label')).toBeVisible()
     await expect(page.locator('.starters__label')).toHaveText('Почати зі слів')
     await expect(chips).toHaveText([...starters('free')])
+    await chips.first().click()
+    await page.locator('[data-el="choices-done"]').click()
     await chooseExtraScenario(page, 'Розбір дня')
+    const choices = page.locator('.composer__choices')
+    await expect(choices).toBeHidden()
+    await composer(page).fill(USER)
     await toolsButton(page).click()
     await expect(chips).toHaveText([...starters('day')])
     await chips.nth(1).click()
-    await expect(composer(page)).toHaveValue(starters('day')[1]!)
-    // A second chip adds its words after the first, with a space.
-    await toolsButton(page).click()
     await chips.nth(2).click()
-    await expect(composer(page)).toHaveValue(`${starters('day')[1]} ${starters('day')[2]}`)
-    await page.waitForTimeout(300)
+    await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'true')
+    await page.locator('[data-el="choices-done"]').click()
+    await expect(choices.locator('span')).toHaveText(starters('day').slice(1))
+    await expect(composer(page)).toHaveValue(USER)
+    expect((await choices.boundingBox())!.y + (await choices.boundingBox())!.height).toBeLessThanOrEqual((await composer(page).boundingBox())!.y)
     expect(api.count('POST /chat/turn')).toBe(0)
     await sendButton(page).click()
     await answered(page, 1)
     expect(api.count('POST /chat/turn')).toBe(1)
+    expect(turnBodies(api.bodies('POST /chat/turn'))[0]!.messages.at(-1)?.content).toBe([...starters('day').slice(1), USER].join('\n'))
+    await expect(choices).toBeHidden()
     await expect(box).toBeHidden()
     // Its visible label goes with it (no «Почати зі слів» over nothing).
     await expect(page.locator('.starters__label')).toBeHidden()
@@ -4390,7 +4391,7 @@ test.describe('tools', () => {
     await expect(status).toHaveText('')
   })
 
-  test('#79 ★ «Як ви зараз?»: a cell, then a word; «Додати до розмови» puts a sentence into the field and sends nothing; «А зараз?» on the theses and «Збережено» says before → after in words', async ({ page, api }) => {
+  test('#79 ★ «Готово» attaches a mood without sending it; the final check-in stays local', async ({ page, api }) => {
     await watchStorage(page)
     await openChat(page)
     const dialog = moodDialog(page)
@@ -4405,22 +4406,25 @@ test.describe('tools', () => {
     await dialog.getByRole('radio', { name: 'Багато сил, неприємно' }).click()
     await expect(cells.first()).toHaveAttribute('aria-checked', 'true')
     await expect(dialog.locator('.mood__word:visible')).toHaveText(['неспокій', 'роздратування', 'злість', 'напруга', 'страх', 'розгубленість'])
-    await dialog.getByRole('radio', { name: 'напруга', exact: true }).click()
-    await expect(dialog.getByRole('radio', { name: 'напруга', exact: true })).toHaveAttribute('aria-checked', 'true')
-    await dialog.getByRole('button', { name: 'Додати до розмови' }).click()
+    await dialog.getByRole('checkbox', { name: 'напруга', exact: true }).click()
+    await expect(dialog.getByRole('checkbox', { name: 'напруга', exact: true })).toHaveAttribute('aria-checked', 'true')
+    await expect(dialog.getByRole('button', { name: 'Додати до розмови' })).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Готово' }).click()
     await expect(dialog).toBeHidden()
-    await expect(composer(page)).toHaveValue('Зараз у мене — напруга.')
+    await expect(composer(page)).toHaveValue('')
+    await expect(page.locator('.composer__choice')).toHaveText('Настрій · напруга')
     await page.waitForTimeout(300)
     expect(api.count('POST /chat/turn')).toBe(0)
     // «Пропустити» and Esc record nothing (the first word stays «напруга» below).
     await openTool(page, 'Як ви зараз?')
     await dialog.getByRole('radio', { name: 'Мало сил, приємно' }).click()
-    await dialog.getByRole('radio', { name: 'спокій', exact: true }).click()
+    await dialog.getByRole('checkbox', { name: 'спокій', exact: true }).click()
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     // The person sends what they chose to; the end of the conversation asks «А зараз?».
     await sendButton(page).click()
     await answered(page, 1)
+    expect(turnBodies(api.bodies('POST /chat/turn'))[0]!.messages.at(-1)?.content).toBe('Зараз у мене — напруга.')
     await toReview(page)
     const line = page.locator('section[data-screen="review"] [data-el="mood-line"]')
     await expect(line).toHaveText('Спершу — напруга.')
@@ -4429,7 +4433,7 @@ test.describe('tools', () => {
     await expect(page.getByRole('dialog', { name: 'А зараз?' })).toBeVisible()
     // No field to add to here.
     await dialog.getByRole('radio', { name: 'Мало сил, приємно' }).click()
-    await dialog.getByRole('radio', { name: 'спокій', exact: true }).click()
+    await dialog.getByRole('checkbox', { name: 'спокій', exact: true }).click()
     await expect(dialog.getByRole('button', { name: 'Додати до розмови' })).toBeHidden()
     await dialog.getByRole('button', { name: 'Готово' }).click()
     await expect(dialog).toBeHidden()
@@ -4460,7 +4464,7 @@ test.describe('tools', () => {
     await onScreen(page, 'chat')
     await openTool(page, 'Як ви зараз?')
     await moodDialog(page).getByRole('radio', { name: 'Мало сил, неприємно' }).click()
-    await moodDialog(page).getByRole('radio', { name: 'втома', exact: true }).click()
+    await moodDialog(page).getByRole('checkbox', { name: 'втома', exact: true }).click()
     await moodDialog(page).getByRole('button', { name: 'Готово' }).click()
     await expect(composer(page)).toHaveValue('')
     await exchange(page, USER)
@@ -4708,7 +4712,7 @@ test.describe('tools', () => {
       await page.keyboard.press('Escape')
       await openTool(page, 'Як ви зараз?')
       await moodDialog(page).getByRole('radio', { name: 'Мало сил, приємно' }).click()
-      await moodDialog(page).getByRole('radio', { name: 'затишок', exact: true }).click()
+      await moodDialog(page).getByRole('checkbox', { name: 'затишок', exact: true }).click()
       await axe(page, `${scheme}: the check-in with a word`)
       await page.keyboard.press('Escape')
       await openTool(page, 'В укритті')
@@ -4739,7 +4743,7 @@ test.describe('tools', () => {
     await openChat(page)
     await openTool(page, 'Як ви зараз?')
     await moodDialog(page).getByRole('radio', { name: 'Багато сил, приємно' }).click()
-    await moodDialog(page).getByRole('radio', { name: 'цікавість', exact: true }).click()
+    await moodDialog(page).getByRole('checkbox', { name: 'цікавість', exact: true }).click()
     await moodDialog(page).getByRole('button', { name: 'Готово' }).click()
     await exchange(page, USER)
     await toReview(page)
@@ -4768,7 +4772,7 @@ test.describe('tools', () => {
       })
     await openTool(page, 'Як ви зараз?')
     await moodDialog(page).getByRole('radio', { name: 'Багато сил, неприємно' }).click()
-    await moodDialog(page).getByRole('radio', { name: 'розгубленість', exact: true }).click()
+    await moodDialog(page).getByRole('checkbox', { name: 'розгубленість', exact: true }).click()
     expect(await overflow(moodDialog(page))).toEqual([])
     await page.keyboard.press('Escape')
     await openTool(page, 'В укритті')
@@ -4835,7 +4839,7 @@ test.describe('tools', () => {
     await cell.click()
     await expect(mood.locator('.mood__word:visible')).toHaveCount(6)
     expect(await at(mood, cell)).toEqual(cellAt)
-    await mood.getByRole('radio', { name: 'втома', exact: true }).click()
+    await mood.getByRole('checkbox', { name: 'втома', exact: true }).click()
     await expect(mood.getByRole('button', { name: 'Готово' })).toBeVisible()
     expect(await at(mood, cell)).toEqual(cellAt)
     expect(await at(mood, skip)).toEqual(skipAt)
@@ -4864,7 +4868,7 @@ test.describe('tools', () => {
     await expect(box.locator('button.starter')).toHaveCount(0)
     await openTool(page, 'Як ви зараз?')
     await moodDialog(page).getByRole('radio', { name: 'Мало сил, приємно' }).click()
-    await moodDialog(page).getByRole('radio', { name: 'спокій', exact: true }).click()
+    await moodDialog(page).getByRole('checkbox', { name: 'спокій', exact: true }).click()
     await moodDialog(page).getByRole('button', { name: 'Готово' }).click()
     await expect(moodDialog(page)).toBeHidden()
     // The theses, saved slowly: «А зараз?» is aria-disabled and opens nothing until «Збережено».
@@ -5278,24 +5282,31 @@ test.describe('review leftovers: the bar, the Tab order, the sky’s edges, the 
     expect(look.style).toBe('solid')
     expect(look.color).not.toMatch(/rgba\(\d+, \d+, \d+, 0\)/)
     expect(look.fill).not.toBe(look.page)
-    // The tools orb is between the typing area and Send, with its menu after the orb in the DOM.
+    // Tools lead the field; the existing character stays beside Send.
     const order = await page.evaluate(() => {
       const tools = document.querySelector('[data-el="composer-tools"]')!
       const field = document.querySelector('#composer-input')!
       const menu = document.querySelector('#composer-tools')!
       const send = document.querySelector('[data-el="composer-send"]')!
-      const gap = send.getBoundingClientRect().left - tools.getBoundingClientRect().right
+      const input = field.getBoundingClientRect()
+      const tool = tools.getBoundingClientRect()
+      const dock = document.querySelector('[data-composer-presence]')!.getBoundingClientRect()
+      const gap = send.getBoundingClientRect().left - dock.right
       return {
-        fieldFirst: Boolean(field.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING),
+        toolsFirst: Boolean(tools.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING),
         menuNext: tools.nextElementSibling === menu,
-        toolsBesideSend: gap >= 0 && gap <= 8,
+        toolsAtStart: tool.left >= input.left && tool.left - input.left <= 8,
+        textClearsTools: input.left + parseFloat(getComputedStyle(field).paddingLeft) >= tool.right,
+        characterBesideSend: dock.width === 0 || (gap >= 0 && gap <= 8),
       }
     })
-    expect(order).toEqual({ fieldFirst: true, menuNext: true, toolsBesideSend: true })
+    expect(order).toEqual({ toolsFirst: true, menuNext: true, toolsAtStart: true, textClearsTools: true, characterBesideSend: true })
     if (isDesktop(testInfo)) {
       await composer(page).focus()
-      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
       await expect(page.locator('[data-el="composer-tools"]')).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(composer(page)).toBeFocused()
       await page.keyboard.press('Tab')
       await expect(sendButton(page)).toBeFocused()
     }
@@ -5607,8 +5618,10 @@ test.describe('what the final review found', () => {
       await page.emulateMedia({ colorScheme: scheme })
       await composer(page).fill('Синтетичне повідомлення')
       await composer(page).focus()
-      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
       await expect(toolsButton(page)).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(composer(page)).toBeFocused()
       await page.keyboard.press('Tab')
       const send = sendButton(page)
       await expect(send).toBeFocused()
@@ -5852,46 +5865,49 @@ test.describe('what the accessibility review found', () => {
   const saidSince = async (page: Page, from: number): Promise<string[]> => (await announced(page)).slice(from).filter((text) => text !== '')
   const touch = (page: Page): Promise<boolean> => page.evaluate(() => !window.matchMedia('(pointer: fine)').matches)
 
-  test('#122 a starter and «Додати до розмови» on a touch screen say where the words went; the same words twice go in once', async ({ page }) => {
+  test('#122 combine starters and moods, remove individual choices and edit a failed turn', async ({ page, api }) => {
+    api.on('POST /chat/turn', { status: 502, body: '' }, { sse: reply() })
     await openChat(page)
     const coarse = await touch(page)
-    const chip = page.locator('[data-el="starters"] button.starter').first()
+    const selected = page.locator('.composer__choice')
+    const menu = page.locator('#composer-tools')
+    const chip = menu.locator('.starter').first()
     const line = starters('free')[0]!
-    const from = (await announced(page)).length
+    await composer(page).fill(USER)
     await toolsButton(page).click()
     await chip.click()
-    await expect(composer(page)).toHaveValue(line)
-    if (coarse) {
-      // The focus stays on the chip (no keyboard over the page): the live region says it instead.
-      await expect(composer(page)).not.toBeFocused()
-      await expect.poll(() => saidSince(page, from)).toEqual([SAY_INSERTED])
-    } else {
-      // The focus follows the words; nothing to say.
-      await expect(composer(page)).toBeFocused()
-      expect(await saidSince(page, from)).toEqual([])
-    }
-    // Pressed again: the words end the field already, they are not put twice.
-    await toolsButton(page).click()
     await chip.click()
-    await expect(composer(page)).toHaveValue(line)
-    if (coarse) await expect.poll(() => saidSince(page, from)).toEqual([SAY_INSERTED, SAY_ALREADY])
-
-    // «Додати до розмови»: the dialog closes, the focus goes back to «Інструменти», the sentence goes
-    // into the field after what is there.
+    await expect(selected).toHaveCount(0)
+    await chip.click()
+    await menu.getByRole('button', { name: 'Готово' }).click()
     await openTool(page, 'Як ви зараз?')
-    await moodDialog(page).getByRole('radio', { name: 'Мало сил, приємно' }).click()
-    await moodDialog(page).getByRole('radio', { name: 'спокій', exact: true }).click()
+    const mood = moodDialog(page)
+    await mood.getByRole('radio', { name: 'Мало сил, приємно' }).click()
+    await mood.getByRole('checkbox', { name: 'спокій', exact: true }).click()
+    await mood.getByRole('checkbox', { name: 'вдячність', exact: true }).click()
+    await mood.getByRole('radio', { name: 'Мало сил, неприємно' }).click()
+    await mood.getByRole('checkbox', { name: 'втома', exact: true }).click()
     const before = (await announced(page)).length
-    await moodDialog(page).getByRole('button', { name: 'Додати до розмови' }).click()
-    await expect(moodDialog(page)).toBeHidden()
-    await expect(composer(page)).toHaveValue(`${line} Зараз у мене — спокій.`)
+    await mood.getByRole('button', { name: 'Готово' }).click()
+    await expect(mood).toBeHidden()
+    await expect(selected.locator('span')).toHaveText([line, 'Настрій · спокій', 'Настрій · вдячність', 'Настрій · втома'])
     if (coarse) {
       await expect(toolsButton(page)).toBeFocused()
       await expect.poll(() => saidSince(page, before)).toEqual([SAY_INSERTED])
-    } else {
-      await expect(composer(page)).toBeFocused()
-      expect(await saidSince(page, before)).toEqual([])
-    }
+    } else await expect(composer(page)).toBeFocused()
+    await page.getByRole('button', { name: 'Прибрати «Настрій · вдячність»' }).click()
+    await expect(composer(page)).toHaveValue(USER)
+    expect(api.count('POST /chat/turn')).toBe(0)
+    await sendButton(page).click()
+    await lastUser(page).getByRole('button', { name: 'Змінити' }).click()
+    expect(turnBodies(api.bodies('POST /chat/turn'))[0]!.messages.at(-1)?.content).toBe(['Зараз у мене — спокій, втома.', line, USER].join('\n'))
+    await expect(selected.locator('span')).toHaveText([line, 'Настрій · спокій', 'Настрій · втома'])
+    await expect(composer(page)).toHaveValue(USER)
+    await selected.first().click()
+    await sendButton(page).click()
+    await answered(page, 1)
+    expect(turnBodies(api.bodies('POST /chat/turn'))[1]!.messages.at(-1)?.content).toBe(['Зараз у мене — спокій, втома.', USER].join('\n'))
+    await expect(selected).toHaveCount(0)
   })
 
   test('#123 another week of the diary is said: its range and its count; not on the way in, not when an edit asks for the same week again', async ({ page, api }) => {
@@ -5954,14 +5970,14 @@ test.describe('what the accessibility review found', () => {
     await expect.poll(() => saidSince(page, from)).toEqual(['Цей тиждень. 2 збережені записи'])
   })
 
-  test('#124 «Як ви зараз?»: the cells and the words are radio groups — one Tab stop each, the arrows move and choose, a second press keeps the choice', async ({ page }) => {
+  test('#124 «Як ви зараз?»: the quadrant is a radio group and the words are independent checkboxes', async ({ page }) => {
     await openChat(page)
     await openTool(page, 'Як ви зараз?')
     const mood = moodDialog(page)
     const grid = mood.getByRole('radiogroup', { name: 'Як ви зараз?', exact: true })
     const cells = grid.getByRole('radio')
     await expect(cells).toHaveText(['Багато сил, неприємно', 'Багато сил, приємно', 'Мало сил, неприємно', 'Мало сил, приємно'])
-    await expect(grid).toHaveAccessibleDescription('Оберіть, що ближче.')
+    await expect(grid).toHaveAccessibleDescription(/Можна обрати кілька станів/)
     // No toggle buttons left: a toggle promised that a second press lets go.
     await expect(mood.locator('[aria-pressed]')).toHaveCount(0)
     const stops = (group: Locator): Promise<(string | null)[]> => group.getByRole('radio').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('tabindex')))
@@ -5973,7 +5989,7 @@ test.describe('what the accessibility review found', () => {
     await expect(cells.nth(1)).toBeFocused()
     await expect(cells.nth(1)).toHaveAttribute('aria-checked', 'true')
     await expect(cells.nth(0)).toHaveAttribute('aria-checked', 'false')
-    await expect(mood.getByRole('radiogroup', { name: 'Багато сил, приємно', exact: true }).getByRole('radio')).toHaveText(['натхнення', 'радість', 'азарт', 'піднесення', 'цікавість', 'гордість'])
+    await expect(mood.getByRole('group', { name: 'Багато сил, приємно', exact: true }).getByRole('checkbox')).toHaveText(['натхнення', 'радість', 'азарт', 'піднесення', 'цікавість', 'гордість'])
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowLeft')
     await expect(cells.nth(3)).toBeFocused()
@@ -5984,19 +6000,17 @@ test.describe('what the accessibility review found', () => {
     await page.keyboard.press('Space')
     await expect(cells.nth(3)).toHaveAttribute('aria-checked', 'true')
 
-    // Tab: from the grid to the words, one stop; ↓ chooses the next word.
-    const words = mood.getByRole('radiogroup', { name: 'Мало сил, приємно', exact: true })
+    const words = mood.getByRole('group', { name: 'Мало сил, приємно', exact: true }).getByRole('checkbox')
     await page.keyboard.press('Tab')
-    await expect(words.getByRole('radio').first()).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(words.getByRole('radio', { name: 'вдячність', exact: true })).toBeFocused()
-    await expect(words.getByRole('radio', { name: 'вдячність', exact: true })).toHaveAttribute('aria-checked', 'true')
+    await expect(words.first()).toBeFocused()
     await page.keyboard.press('Space')
-    await expect(words.getByRole('radio', { name: 'вдячність', exact: true })).toHaveAttribute('aria-checked', 'true')
     await page.keyboard.press('Tab')
-    await expect(mood.getByRole('button', { name: 'Готово' })).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(words.first()).toBeChecked()
+    await expect(words.nth(1)).toBeChecked()
+    await page.keyboard.press('Space')
+    await expect(words.nth(1)).not.toBeChecked()
     await page.keyboard.press('Shift+Tab')
-    await expect(words.getByRole('radio', { name: 'вдячність', exact: true })).toBeFocused()
     await page.keyboard.press('Shift+Tab')
     await expect(cells.nth(3)).toBeFocused()
     await page.keyboard.press('Escape')
@@ -6008,9 +6022,10 @@ test.describe('what the accessibility review found', () => {
       await openTool(page, 'Як ви зараз?')
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('Tab')
-      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Space')
       await expect(mood.locator('.mood__word[aria-checked="true"]')).toHaveText('радість')
-      await axe(page, `${scheme}: the check-in as radio groups, a word chosen`)
+      await axe(page, `${scheme}: the check-in with a checked word`)
       await page.keyboard.press('Escape')
       await expect(mood).toBeHidden()
     }
@@ -6031,7 +6046,7 @@ test.describe('what the accessibility review found', () => {
     }
   })
 
-  test('#126 the labels under «Пауза», «Звук» and «Вигляд»: Esc hides one without moving the focus or the pointer; the pointer can move onto it', async ({ page }, testInfo) => {
+  test('#126 the labels under «Пауза» and «Вигляд»: Esc hides one without moving the focus or the pointer; the pointer can move onto it', async ({ page }, testInfo) => {
     test.skip(!isDesktop(testInfo), 'a pointer that hovers')
     await openChat(page)
     const label = (button: Locator): Promise<number> => button.evaluate((node) => Number(getComputedStyle(node, '::after').opacity))
