@@ -9,7 +9,6 @@ import type { PresenceHandle } from '../../gl/presence'
 import type { CharacterControl } from '../../ui/character'
 import type { SkyControl } from '../../ui/sky'
 import { skipThemeTransition } from '../../ui/theme'
-import type { ThemePicker } from '../../ui/theme-picker'
 import { maskPausedLineInline } from '../core/helplines'
 import { canOpenJournal, hasUserMessage, sessionOf, type Action, type Model, type State } from '../core/state'
 import { createDialogs, type Dialogs } from './dialogs'
@@ -50,13 +49,12 @@ export type ViewDeps = Readonly<{
   /** «Персонаж»: hidden, the light runs nowhere (src/ui/character.ts). */
   character: CharacterControl | null
   sky: SkyControl | null
-  theme: ThemePicker | null
   /** The page's one polite live region (announcer.ts), for what a screen does where the focus is
    *  not: words put into the field from a touch screen, another week of the diary. */
   say: (text: string) => void
 }>
 
-export function createView(dispatch: (action: Action) => void, { gl, character, sky, theme, say }: ViewDeps): View {
+export function createView(dispatch: (action: Action) => void, { gl, character, sky, say }: ViewDeps): View {
   const html = document.documentElement
   const main = document.querySelector<HTMLElement>('main')!
   const account = document.querySelector<HTMLElement>('.account-toggle')!
@@ -184,9 +182,7 @@ export function createView(dispatch: (action: Action) => void, { gl, character, 
       // The crisis keeps the person's theme but takes off the sky preset (and, in chat.css, the
       // haze, the grain and the vignette): the help contacts stand on the theme's plain sky (§9.2).
       sky?.setSuppressed(s === 'crisis')
-      // The «Вигляд» menu does not stay open over a new screen — over the crisis above all — and a
-      // theme cross-fade still running ends at once: a screen comes in one frame (§0).
-      theme?.close()
+      // A screen change ends the theme cross-fade immediately.
       skipThemeTransition()
     }
     // «Акаунт» only with a live session: not after a 401 either (§8.1).

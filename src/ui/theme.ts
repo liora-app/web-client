@@ -1,8 +1,8 @@
-// The colour theme (ADR-012): «Як у системі» (the default), «Світла», «Темна».
+// The system palette applies until the first explicit light or dark choice.
 //
 // - public/theme-init.js puts html[data-theme] before the first frame (a classic script first in
 //   <head>; the CSP allows no inline one) and only reads. This module is the one writer of
-//   liora:theme: 'light' | 'dark' after an explicit choice, the key removed for «Як у системі».
+//   liora:theme: 'light' | 'dark' after an explicit choice.
 //   Nothing is written on a visit that does not choose.
 // - Without data-theme the CSS follows prefers-color-scheme (tokens.css, stage.css).
 // - html[data-theme-lock] pins a page to one theme: no choice is read or written there. No page uses
@@ -16,26 +16,19 @@
 
 import { decorativeMotion } from './motion'
 
-export type ThemeChoice = 'system' | 'light' | 'dark'
 export type Theme = 'light' | 'dark'
 
 export const THEME_KEY = 'liora:theme'
 export const THEME_EVENT = 'liora:theme'
 
-type ThemeListener = (choice: ThemeChoice, theme: Theme) => void
+type ThemeListener = (theme: Theme) => void
 
 const root = document.documentElement
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)')
 const listeners = new Set<ThemeListener>()
 
-/** Anything but 'light' or 'dark' is «Як у системі» (an old or hand-edited value included). */
-export function parseTheme(value: unknown): ThemeChoice {
-  return value === 'light' || value === 'dark' ? value : 'system'
-}
-
-/** The theme the page shows for a choice. */
-export function resolveTheme(choice: ThemeChoice, systemDark: boolean): Theme {
-  return choice === 'system' ? (systemDark ? 'dark' : 'light') : choice
+function parseTheme(value: unknown): Theme | null {
+  return value === 'light' || value === 'dark' ? value : null
 }
 
 function lockedTo(): Theme | null {
@@ -43,7 +36,7 @@ function lockedTo(): Theme | null {
   return lock === 'light' || lock === 'dark' ? lock : null
 }
 
-function readStored(): ThemeChoice | null {
+function readStored(): Theme | null {
   try {
     return parseTheme(localStorage.getItem(THEME_KEY))
   } catch {
@@ -51,10 +44,9 @@ function readStored(): ThemeChoice | null {
   }
 }
 
-function writeStored(choice: ThemeChoice): void {
+function writeStored(choice: Theme): void {
   try {
-    if (choice === 'system') localStorage.removeItem(THEME_KEY)
-    else localStorage.setItem(THEME_KEY, choice)
+    localStorage.setItem(THEME_KEY, choice)
   } catch {
     // Blocked storage: the choice holds for this page view only.
   }
@@ -62,11 +54,7 @@ function writeStored(choice: ThemeChoice): void {
 
 // The early script has already put the stored choice on <html>; the attribute is the answer even
 // when storage is blocked now. If that script did not run, the stored choice still applies here.
-let choice: ThemeChoice = lockedTo() ? 'system' : parseTheme(root.dataset.theme ?? readStored())
-
-export function themeChoice(): ThemeChoice {
-  return lockedTo() ? lockedTo()! : choice
-}
+let choice = lockedTo() ?? parseTheme(root.dataset.theme) ?? readStored()
 
 /** Both themes need light-dark(): an engine without it (Safari < 17.5, as tokens.css says) gets only the
  *  dark one from the CSS (tokens.css, landing.css, stage.css fallbacks), whatever is chosen or
@@ -78,7 +66,7 @@ export function themesSupported(): boolean {
 /** The theme the CSS renders — what the WebGL light (scene.ts, presence.ts) and the 'liora:theme'
  *  event follow. A lock comes first: the CSS fallbacks leave a locked page alone too. */
 export function resolvedTheme(): Theme {
-  return lockedTo() ?? (themesSupported() ? resolveTheme(choice, prefersDark.matches) : 'dark')
+  return lockedTo() ?? (themesSupported() ? choice ?? (prefersDark.matches ? 'dark' : 'light') : 'dark')
 }
 
 export function onThemeChange(listener: ThemeListener): () => void {
@@ -101,15 +89,14 @@ export function refreshThemeColor(): void {
 }
 
 function applyAttribute(): void {
-  const lock = lockedTo()
-  const value = lock ?? (choice === 'system' ? null : choice)
+  const value = lockedTo() ?? choice
   if (value === null) delete root.dataset.theme
   else if (root.dataset.theme !== value) root.dataset.theme = value
 }
 
 function publish(): void {
   const theme = resolvedTheme()
-  for (const listener of listeners) listener(themeChoice(), theme)
+  for (const listener of listeners) listener(theme)
   window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: theme }))
 }
 
@@ -132,14 +119,17 @@ export function skipThemeTransition(): void {
   crossFade?.skipTransition()
 }
 
-export function setTheme(next: ThemeChoice): void {
-  if (lockedTo()) return
+export function setTheme(value: unknown): void {
+  const next = parseTheme(value)
+  if (!next || lockedTo()) return
   const before = resolvedTheme()
   choice = next
   writeStored(next)
   const after = resolvedTheme()
-  const animate =
-    before !== after && decorativeMotion() && !document.hidden && typeof document.startViewTransition === 'function'
+  // WebKit can crash when closing a modal captured by a root view transition.
+  // Apply the account sheet's palette immediately, keep the header cross-fade.
+  const animate = before !== after && decorativeMotion() && !document.hidden &&
+    typeof document.startViewTransition === 'function' && !document.querySelector('dialog[open]')
   // The controls and the WebGL light hear of the new theme only once it is on <html>: during a
   // cross-fade that is after the old frame was captured, so the old snapshot keeps the old colours.
   let committed = false
@@ -172,14 +162,14 @@ export function setTheme(next: ThemeChoice): void {
 let started = false
 
 /** Once per page: puts the stored choice on <html> if the early script could not, sets the
- *  theme-color and follows the system while the choice is «Як у системі». */
+ *  theme-color and follows the system until a preference is saved. */
 export function initTheme(): void {
   if (started) return
   started = true
   applyAttribute()
   syncThemeColor()
   prefersDark.addEventListener('change', () => {
-    if (lockedTo() || choice !== 'system') return
+    if (lockedTo() || choice !== null) return
     syncThemeColor()
     publish()
   })

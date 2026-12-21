@@ -69,20 +69,13 @@
             <span class="header-word" aria-hidden="true">Пауза</span>
           </button>
         </div>
-        <!-- «Вигляд» (src/ui/theme-picker.ts), the chat's control: a menu button outside .media (that group is
-             animation), three plain buttons in the menu — no inputs on this page. Hidden without JS. -->
+        <!-- «Вигляд» toggles light and dark with one click. Hidden without JS. -->
         <div class="theme-pick" data-theme-pick hidden>
-          <button class="theme-toggle" type="button" data-theme-toggle data-choice="system" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" aria-label="Вигляд: як у системі">
-            <svg class="theme-toggle__icon theme-toggle__auto" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="5.25" /><path class="theme-toggle__half" d="M8 2.75a5.25 5.25 0 0 1 0 10.5z" /></svg>
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Вигляд">
             <svg class="theme-toggle__icon theme-toggle__sun" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.75" /><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06" /></svg>
             <svg class="theme-toggle__icon theme-toggle__moon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.25 9.6A5.5 5.5 0 0 1 6.4 2.75a5.5 5.5 0 1 0 6.85 6.85z" /></svg>
             <span class="header-word" aria-hidden="true">Вигляд</span>
           </button>
-          <div class="theme-menu" id="theme-menu" role="menu" aria-label="Вигляд" data-theme-menu hidden>
-            <button class="theme-menu__item" type="button" role="menuitemradio" aria-checked="true" tabindex="-1" data-theme-choice="system">Як у системі</button>
-            <button class="theme-menu__item" type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-choice="light">Світла</button>
-            <button class="theme-menu__item" type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-choice="dark">Темна</button>
-          </div>
         </div>
         <!-- The way into the chat (ADR-007). From 64em only; below that it heads the menu. -->
         <a class="cta site-header__cta" href="/chat/">Розмова з AI <span aria-hidden="true">→</span></a>

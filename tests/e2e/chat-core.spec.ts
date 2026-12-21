@@ -4445,11 +4445,11 @@ test.describe('source rules', () => {
     ] as const) {
       expect(html, page).toContain('<meta name="color-scheme" content="light dark" />')
       expect(html, page).not.toMatch(/data-theme-lock/)
-      // The header's menu: three menuitemradio, plain buttons (the landing has no inputs at all).
-      expect([...html.matchAll(/<button[^>]*role="menuitemradio"[^>]*data-theme-choice="([a-z]+)"/g)].map((m) => m[1]), page).toEqual(['system', 'light', 'dark'])
+      expect(html.match(/<button[^>]*data-theme-toggle[^>]*>/g), page).toHaveLength(1)
+      expect(html, page).not.toMatch(/data-theme-menu|data-theme-choice|aria-controls="theme-menu"/)
     }
     // The chat also has the sheet's radios: two controls, one choice.
-    expect([...chat.matchAll(/<input[^>]*name="theme"[^>]*value="([a-z]+)"/g)].map((m) => m[1])).toEqual(['system', 'light', 'dark'])
+    expect([...chat.matchAll(/<input[^>]*name="theme"[^>]*value="([a-z]+)"/g)].map((m) => m[1])).toEqual(['light', 'dark'])
   })
 
   // ADR-013: one palette on both pages. landing.css restates no colour token of tokens.css (it was
