@@ -1,7 +1,7 @@
 // «Персонаж»: whether the chat shows its character — the presence above the conversation, the WebGL
 // light in its slot and the small orb of the session row (ADR-013 §6). On by default. The choice is
 // remembered in this browser under liora:character, and this module is the only one that knows the
-// key: «вимкнути» stores 'off', «увімкнути» removes the key (as «Як у системі» does for the theme).
+// key: «вимкнути» stores 'off', «увімкнути» removes the key.
 // A visit without a choice writes nothing. Every access to storage is in try/catch: with blocked
 // storage the choice holds for this page view only.
 //

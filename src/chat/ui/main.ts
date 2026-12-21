@@ -30,7 +30,7 @@ const homeHref = '/'
 // The theme and the sky preset are on <html> before the first frame (public/theme-init.js); these
 // wire their controls and keep the page in step with a new choice.
 const sky = initSky(document.querySelector<HTMLElement>('[data-sky-pick]'))
-const theme = initThemePicker({
+initThemePicker({
   root: document.querySelector<HTMLElement>('[data-theme-pick]'),
   radios: document.querySelector<HTMLElement>('[data-theme-radios]'),
 })
@@ -77,7 +77,7 @@ const effects = createEffects({
   composer: (text) => view.chat.composer.put(text),
   clearComposer: () => view.chat.composer.clear(),
 })
-view = createView(dispatch, { gl, character, sky, theme, say: (text) => announcer.say(text) })
+view = createView(dispatch, { gl, character, sky, say: (text) => announcer.say(text) })
 
 // ── One delegated handler for every [data-act] on the page and in the dialogs ──
 

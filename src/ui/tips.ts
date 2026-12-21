@@ -10,7 +10,7 @@
 const TIPPED = '.media__button, .theme-toggle, .character-toggle'
 
 /** Hides the label of this button until the pointer and the keyboard focus have both left it. */
-export function hideTip(button: HTMLElement): void {
+function hideTip(button: HTMLElement): void {
   button.dataset.tip = 'off'
 }
 
@@ -23,8 +23,7 @@ let wired = false
 export function initTips(): void {
   if (wired) return
   wired = true
-  // On the document: with the pointer alone on a button, Esc goes to whatever has the focus. A
-  // handler that took Esc for itself (the «Вигляд» menu closing) calls hideTip() on its own.
+  // On the document: with the pointer alone on a button, Esc goes to whatever has the focus.
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.isComposing) return
     for (const button of Array.from(document.querySelectorAll<HTMLElement>(TIPPED))) {

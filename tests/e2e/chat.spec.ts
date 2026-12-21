@@ -3150,15 +3150,13 @@ test.describe('accessibility', () => {
   })
 })
 
-// ── The theme (ADR-012): «Як у системі», «Світла», «Темна» ───────────────────────────────────
+// ── The theme (ADR-012): «Світла», «Темна» ───────────────────────────────────
 
 const SKY_TOP = 'rgb(126, 199, 185)' // --color-bg, light: #7ec7b9, the day's first stop (ADR-013)
 const NIGHT = 'rgb(19, 36, 64)' // --color-bg, dark: #132440, the night of both pages
 const SHEET_L = 'rgb(255, 253, 245)' // --color-sheet-solid, light: a sheet that covers the window
 const LAMP = 'rgb(19, 36, 64)' // --color-sheet-solid, dark, and «В укритті» (--color-shelter-bg)
 const themeToggle = (page: Page): Locator => page.locator('[data-theme-toggle]')
-const themeMenu = (page: Page): Locator => page.getByRole('menu', { name: 'Вигляд' })
-const themeItem = (page: Page, name: string): Locator => themeMenu(page).getByRole('menuitemradio', { name })
 const storedTheme = (page: Page): Promise<string | null> => page.evaluate(() => localStorage.getItem('liora:theme'))
 /** Every finite animation and transition is over (a theme cross-fade, a menu's entrance): axe
  *  measures the colours the page settles on, not a frame in between. The endless ones (the haze's
@@ -3208,7 +3206,7 @@ async function pixelDiff(page: Page, a: Shot, b: Shot): Promise<{ pixels: number
 }
 
 test.describe('theme', () => {
-  test('#54 «Вигляд» in the header: the menu switches the theme; after a reload it is on <html> by DOMContentLoaded; «Як у системі» removes the key', async ({ page }) => {
+  test('#54 «Вигляд» in the header: one click switches the theme; after a reload it is on <html> by DOMContentLoaded; a manual choice wins over system changes', async ({ page }) => {
     // What the page looked like when the parser finished — before any module ran.
     await page.addInitScript(() => {
       document.addEventListener('DOMContentLoaded', () => {
@@ -3220,21 +3218,15 @@ test.describe('theme', () => {
     await openChat(page)
     const toggle = themeToggle(page)
     await expect(toggle).toBeVisible()
-    await expect(toggle).toHaveAccessibleName('Вигляд: як у системі')
+    await expect(toggle).toHaveAccessibleName('Вигляд: темна')
     // The suite emulates a dark system: no choice, the evening.
     await expect(html(page)).not.toHaveAttribute('data-theme')
     await expect(html(page)).toHaveCSS('background-color', NIGHT)
     expect(await storedTheme(page)).toBeNull()
 
     await toggle.click()
-    await expect(themeMenu(page)).toBeVisible()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(themeItem(page, 'Як у системі')).toHaveAttribute('aria-checked', 'true')
-    await expect(themeItem(page, 'Як у системі')).toBeFocused()
-    await themeItem(page, 'Світла').click()
-    await expect(themeMenu(page)).toBeHidden()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(toggle).toBeFocused()
+    await expect(toggle).not.toHaveAttribute('aria-haspopup')
+    await expect(page.locator('[data-theme-menu]')).toHaveCount(0)
     await expect(html(page)).toHaveAttribute('data-theme', 'light')
     await expect(html(page)).toHaveCSS('background-color', SKY_TOP)
     await expect(toggle).toHaveAccessibleName('Вигляд: світла')
@@ -3247,29 +3239,24 @@ test.describe('theme', () => {
     await onScreen(page, 'chat')
     expect(await atDcl()).toEqual({ theme: 'light', bg: SKY_TOP })
 
-    // By keyboard (WAI-ARIA menu button): ↓ opens on the chosen item, End, Enter.
     await toggle.focus()
-    await page.keyboard.press('ArrowDown')
-    await expect(themeItem(page, 'Світла')).toBeFocused()
-    await page.keyboard.press('End')
-    await expect(themeItem(page, 'Темна')).toBeFocused()
     await page.keyboard.press('Enter')
+    await expect(toggle).toBeFocused()
     await expect(html(page)).toHaveAttribute('data-theme', 'dark')
     await expect(html(page)).toHaveCSS('background-color', NIGHT)
     expect(await storedTheme(page)).toBe('dark')
 
-    // «Як у системі» forgets the choice: no key, no attribute, the system decides (dark here).
-    await toggle.click()
-    await themeItem(page, 'Як у системі').click()
-    await expect(html(page)).not.toHaveAttribute('data-theme')
-    expect(await storedTheme(page)).toBeNull()
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark')
+    expect(await storedTheme(page)).toBe('dark')
     await page.reload()
     await onScreen(page, 'chat')
-    expect(await atDcl()).toEqual({ theme: null, bg: NIGHT })
+    expect(await atDcl()).toEqual({ theme: 'dark', bg: NIGHT })
     await storageAudit(page)
   })
 
-  test('#54b the menu and the sheet’s «Вигляд» show one choice; the menu closes on Esc, a click outside, Tab and the crisis, which keeps the theme', async ({ page }) => {
+  test('#54b the header toggle and account radios stay in sync and the crisis keeps the theme', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
     const stream = await streamTurns(page)
     await openChat(page)
     const toggle = themeToggle(page)
@@ -3277,7 +3264,9 @@ test.describe('theme', () => {
 
     // The sheet → the header.
     await accountToggle(page).click()
-    await expect(sheet.getByRole('radio', { name: 'Як у системі' })).toBeChecked()
+    await expect(sheet.locator('[data-theme-radios] input')).toHaveCount(2)
+    await expect(sheet.getByRole('radio', { name: 'Світла' })).toBeChecked()
+    expect(await storedTheme(page)).toBeNull()
     await sheet.getByRole('radio', { name: 'Темна' }).check()
     await expect(html(page)).toHaveAttribute('data-theme', 'dark')
     await expect(sheet.locator('[data-theme-radios] .pill--on')).toHaveText('Темна')
@@ -3287,41 +3276,17 @@ test.describe('theme', () => {
     await expect(toggle).toHaveAccessibleName('Вигляд: темна')
     // The header → the sheet.
     await toggle.click()
-    await expect(themeItem(page, 'Темна')).toHaveAttribute('aria-checked', 'true')
-    await themeItem(page, 'Світла').click()
     await expect(html(page)).toHaveAttribute('data-theme', 'light')
     await accountToggle(page).click()
     await expect(sheet.getByRole('radio', { name: 'Світла' })).toBeChecked()
     await page.keyboard.press('Escape')
     await expect(sheet).toBeHidden()
 
-    // Esc gives the focus back to the button.
-    await toggle.click()
-    await expect(themeMenu(page)).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(themeMenu(page)).toBeHidden()
-    await expect(toggle).toBeFocused()
-    // A click outside, on text that takes no focus.
-    await toggle.click()
-    await expect(themeMenu(page)).toBeVisible()
-    await firstMessage(page).click()
-    await expect(themeMenu(page)).toBeHidden()
-    // Tab moves on and closes it.
-    await toggle.click()
-    await expect(themeItem(page, 'Світла')).toBeFocused()
-    await page.keyboard.press('Tab')
-    await expect(themeMenu(page)).toBeHidden()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-
-    // The crisis closes it in the same render and takes the focus; the theme stays, the preset and
-    // the decoration go.
+    // A crisis takes focus without changing the selected theme.
     await send(page, CRISIS_TEXT)
     await stream.requests(1)
-    await toggle.click()
-    await expect(themeMenu(page)).toBeVisible()
     await stream.write(meta() + crisis('keyword'))
     await onScreen(page, 'crisis')
-    await expect(themeMenu(page)).toBeHidden()
     await expect(page.locator('#crisis-title')).toBeFocused()
     await expect(html(page)).toHaveAttribute('data-theme', 'light')
     await expect(html(page)).toHaveCSS('background-color', SKY_TOP)
@@ -3375,7 +3340,7 @@ test.describe('theme: a light system', () => {
 
   // #55 was one test of eleven axe passes: on a CI runner it ran out of its 30 s on the last screen.
   // Split at «Акаунт», each half with its own setup; together they check the same screens.
-  test('#55 axe in the light theme the system chose: signed-out, consent, a conversation, the «Вигляд» menu', async ({ page, api }) => {
+  test('#55 axe in the light theme the system chose: signed-out, consent, a conversation, switching to dark', async ({ page, api }) => {
     // Half the 30 s and more under E2E_CPU_THROTTLE=4 (16.2 s), a CI runner's pace (§11.9).
     test.slow()
     api.on('GET /me', fail(401, 'unauthenticated'))
@@ -3403,11 +3368,9 @@ test.describe('theme: a light system', () => {
     await axe(page, 'light: a conversation with two exchanges')
 
     await themeToggle(page).click()
-    await expect(themeMenu(page)).toBeVisible()
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark')
     await settled(page)
-    await axe(page, 'light: the open «Вигляд» menu')
-    await page.keyboard.press('Escape')
-    await expect(themeMenu(page)).toBeHidden()
+    await axe(page, 'dark: after switching from the header')
   })
 
   test('#55c axe in the light theme the system chose: the account sheet over the evening and morning skies, «Якщо важко», the crisis', async ({ page, api }) => {
@@ -6094,16 +6057,14 @@ test.describe('what the accessibility review found', () => {
     await page.keyboard.press('Escape')
     await expect.poll(() => label(toggle)).toBe(0)
     await expect(toggle).toBeFocused()
-    await expect(themeMenu(page)).toBeHidden()
     // The focus leaves and comes back: the label is there again.
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Tab')
     await expect.poll(() => label(toggle)).toBe(1)
-    // The menu closed with Esc gives the focus back without the label popping up under it.
+    // A keyboard toggle keeps the focus on the same control.
     await page.keyboard.press('Enter')
-    await expect(themeMenu(page)).toBeVisible()
+    await expect(toggle).toHaveAttribute('data-choice', 'light')
     await page.keyboard.press('Escape')
-    await expect(themeMenu(page)).toBeHidden()
     await expect(toggle).toBeFocused()
     await expect.poll(() => label(toggle)).toBe(0)
     await composer(page).focus()
@@ -6137,7 +6098,9 @@ test.describe('what the accessibility review found', () => {
     await motion.hover()
     await expect.poll(() => label(motion)).toBe(1)
     for (const scheme of ['dark', 'light'] as const) {
-      await page.emulateMedia({ colorScheme: scheme })
+      await toggle.press('Enter')
+      await settled(page)
+      await composer(page).focus()
       await expect(html(page)).toHaveCSS('background-color', scheme === 'dark' ? NIGHT : SKY_TOP)
       await expect.poll(() => label(motion)).toBe(1)
       await axe(page, `${scheme}: the header with a label shown`)
@@ -6234,11 +6197,6 @@ test.describe('what the theme and motion review found', () => {
       }
     })
     const moves = (): Promise<string[]> => page.evaluate(() => (window as unknown as { __moves: string[] }).__moves)
-    const choose = async (name: string): Promise<void> => {
-      await themeToggle(page).click()
-      await themeItem(page, name).click()
-      await expect(themeMenu(page)).toBeHidden()
-    }
     /** The first message and its answer: how many of the streamed words fade in (span.w, §5.7). */
     const firstAnswer = async (): Promise<number> => {
       await send(page, 'Синтетичне повідомлення про робочий тиждень.')
@@ -6256,7 +6214,7 @@ test.describe('what the theme and motion review found', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await openChat(page)
     await expect(html(page)).toHaveAttribute('data-motion', 'on')
-    await choose('Світла')
+    await themeToggle(page).click()
     await expect(html(page)).toHaveAttribute('data-theme', 'light')
     expect(await firstAnswer()).toBeGreaterThan(0)
     expect(await moves()).toEqual(expect.arrayContaining(['view-transition', 'animate talk', 'scroll smooth']))
@@ -6271,7 +6229,7 @@ test.describe('what the theme and motion review found', () => {
     await onScreen(page, 'chat')
     await expect(html(page)).toHaveAttribute('data-motion', 'on')
     // The CSS stands still under reduce whatever data-motion says (base.css); so does the JS now.
-    await choose('Темна')
+    await themeToggle(page).click()
     await expect(html(page)).toHaveAttribute('data-theme', 'dark')
     await expect(html(page)).toHaveCSS('background-color', NIGHT)
     // The words come as text, every 300 ms (§5.7), not as spans that fade.

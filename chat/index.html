@@ -37,19 +37,13 @@
       <p class="ai-chip ai-chip--header"><span class="ai-chip__ai">AI</span><span class="visually-hidden"> · </span>не людина</p>
 
       <div class="site-header__actions">
-        <!-- «Вигляд» (src/ui/theme-picker.ts): a menu button, separate from animation controls. Hidden without JS. -->
+        <!-- «Вигляд» toggles light and dark with one click. Hidden without JS. -->
         <div class="theme-pick" data-theme-pick hidden>
-          <button class="theme-toggle" type="button" data-theme-toggle data-choice="system" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" aria-label="Вигляд: як у системі">
-            <svg class="theme-toggle__icon theme-toggle__auto" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="5.25" /><path class="theme-toggle__half" d="M8 2.75a5.25 5.25 0 0 1 0 10.5z" /></svg>
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Вигляд">
             <svg class="theme-toggle__icon theme-toggle__sun" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.75" /><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06" /></svg>
             <svg class="theme-toggle__icon theme-toggle__moon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.25 9.6A5.5 5.5 0 0 1 6.4 2.75a5.5 5.5 0 1 0 6.85 6.85z" /></svg>
             <span class="header-word" aria-hidden="true">Вигляд</span>
           </button>
-          <div class="theme-menu" id="theme-menu" role="menu" aria-label="Вигляд" data-theme-menu hidden>
-            <button class="theme-menu__item" type="button" role="menuitemradio" aria-checked="true" tabindex="-1" data-theme-choice="system">Як у системі</button>
-            <button class="theme-menu__item" type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-choice="light">Світла</button>
-            <button class="theme-menu__item" type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-theme-choice="dark">Темна</button>
-          </div>
         </div>
         <!-- Opens the help dialog over the page: a link to /#safety would wipe the conversation. -->
         <button class="help-link" type="button" data-act="help" aria-haspopup="dialog" aria-controls="help-dialog"><svg class="help-link__icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.2 2.5 3.6 2.8c-.6.1-1 .6-1 1.2.2 5.3 4.1 9.2 9.4 9.4.6 0 1.1-.4 1.2-1l.3-1.6c.1-.5-.2-1-.7-1.2l-1.9-.7c-.4-.2-.9 0-1.2.3l-.7.8a8 8 0 0 1-3.5-3.5l.8-.7c.3-.3.5-.8.3-1.2l-.7-1.9c-.2-.5-.7-.8-1.2-.7Z" /></svg>Якщо важко<span class="help-link__numbers" aria-hidden="true">112 · 103</span><span class="visually-hidden">: контакти допомоги, 112 і 103</span></button>
@@ -1088,13 +1082,12 @@
           </ul>
         </div>
         <!-- The theme (src/ui/theme.ts) and the sky preset (src/ui/sky.ts): kept in this browser only
-             after a choice; «Як у системі» and «Ніч» forget theirs. The header's «Вигляд» menu shows
+             after a choice; «Ніч» resets the sky preset. The header's «Вигляд» button shows
              the same theme. -->
         <div class="sheet__row">
           <h3 class="sheet__label" id="look-title">Вигляд</h3>
           <fieldset class="sky-pick" data-theme-radios aria-labelledby="look-title" aria-describedby="sky-note">
             <div class="sky-pick__list">
-              <label class="pill"><input class="pill__input" type="radio" name="theme" value="system" checked /><span class="pill__text">Як у системі</span></label>
               <label class="pill"><input class="pill__input" type="radio" name="theme" value="light" /><span class="pill__text">Світла</span></label>
               <label class="pill"><input class="pill__input" type="radio" name="theme" value="dark" /><span class="pill__text">Темна</span></label>
             </div>

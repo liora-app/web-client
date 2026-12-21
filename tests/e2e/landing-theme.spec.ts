@@ -19,10 +19,6 @@ test.beforeEach(async ({ page }) => {
 
 const html = (page: Page): Locator => page.locator('html')
 const toggle = (page: Page): Locator => page.locator('[data-theme-toggle]')
-const menu = (page: Page): Locator => page.locator('[data-theme-menu]')
-const item = (page: Page, name: string): Locator => menu(page).getByRole('menuitemradio', { name })
-/** An item while the menu is closed (out of the accessibility tree then). */
-const choice = (page: Page, value: 'system' | 'light' | 'dark'): Locator => menu(page).locator(`[data-theme-choice="${value}"]`)
 const stored = (page: Page): Promise<string | null> => page.evaluate(() => localStorage.getItem('liora:theme'))
 const rootBg = (page: Page): Promise<string> => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
 const themeColor = (page: Page): Promise<string | null> => page.locator('meta[name="theme-color"]').getAttribute('content')
@@ -32,16 +28,8 @@ async function staticPage(page: Page): Promise<void> {
   await expect(html(page)).toHaveAttribute('data-gl', 'off', { timeout: 15_000 })
 }
 
-/** Through the header's menu, by pointer. */
-async function choose(page: Page, name: 'Як у системі' | 'Світла' | 'Темна'): Promise<void> {
-  await toggle(page).click()
-  await expect(menu(page)).toBeVisible()
-  await item(page, name).click()
-  await expect(menu(page)).toBeHidden()
-}
-
 test.describe('«Вигляд» on the landing', () => {
-  test('the menu by keyboard: opens on the choice, arrows move, Enter and Space choose, Esc closes; the focus comes back', async ({ page, isMobile }) => {
+  test('Enter and Space toggle the theme directly and keep keyboard focus', async ({ page, isMobile }) => {
     test.skip(isMobile, 'keyboard navigation is a desktop concern')
     await page.goto('/')
     await page.evaluate(() => {
@@ -50,57 +38,24 @@ test.describe('«Вигляд» on the landing', () => {
       window.addEventListener('liora:theme', (event) => heard.push(String((event as CustomEvent).detail)))
     })
     await expect(toggle(page)).toBeVisible()
-    // Outside the motion group, a menu button with the choice in its name.
     await expect(page.locator('.media [data-theme-toggle]')).toHaveCount(0)
-    await expect(toggle(page)).toHaveAttribute('aria-haspopup', 'menu')
-    await expect(toggle(page)).toHaveAccessibleName('Вигляд: як у системі')
-    await expect(menu(page).locator('button[role="menuitemradio"]')).toHaveCount(3)
-
+    await expect(toggle(page)).not.toHaveAttribute('aria-haspopup')
+    await expect(toggle(page)).toHaveAccessibleName('Вигляд: темна')
     await toggle(page).focus()
     await page.keyboard.press('Enter')
-    await expect(menu(page)).toBeVisible()
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
-    await expect(item(page, 'Як у системі')).toBeFocused()
-    await expect(item(page, 'Як у системі')).toHaveAttribute('aria-checked', 'true')
-    await page.keyboard.press('ArrowDown')
-    await expect(item(page, 'Світла')).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(menu(page)).toBeHidden()
     await expect(toggle(page)).toBeFocused()
-    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(html(page)).toHaveAttribute('data-theme', 'light')
     await expect(toggle(page)).toHaveAccessibleName('Вигляд: світла')
     await expect.poll(() => rootBg(page)).toBe(DAY)
     await expect.poll(() => themeColor(page)).toBe(DAY)
     expect(await stored(page)).toBe('light')
 
-    // ↑ opens on the last item; Esc closes without a change and gives the focus back.
-    await page.keyboard.press('ArrowUp')
-    await expect(item(page, 'Темна')).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(menu(page)).toBeHidden()
-    await expect(toggle(page)).toBeFocused()
-    await expect(html(page)).toHaveAttribute('data-theme', 'light')
-
-    // Home / End, and Space chooses too.
-    await page.keyboard.press('Enter')
-    await expect(item(page, 'Світла')).toBeFocused()
-    await page.keyboard.press('Home')
-    await expect(item(page, 'Як у системі')).toBeFocused()
-    await page.keyboard.press('End')
-    await expect(item(page, 'Темна')).toBeFocused()
     await page.keyboard.press('Space')
-    await expect(menu(page)).toBeHidden()
+    await expect(toggle(page)).toBeFocused()
     await expect(html(page)).toHaveAttribute('data-theme', 'dark')
     await expect.poll(() => rootBg(page)).toBe(NIGHT)
     await expect.poll(() => themeColor(page)).toBe(NIGHT)
     expect(await stored(page)).toBe('dark')
-
-    // Tab out of an open menu closes it and moves on.
-    await page.keyboard.press('ArrowDown')
-    await expect(menu(page)).toBeVisible()
-    await page.keyboard.press('Tab')
-    await expect(menu(page)).toBeHidden()
 
     // The WebGL light hears each new theme (it swaps uniforms on this event).
     expect(await page.evaluate(() => (window as unknown as { __themes: string[] }).__themes)).toEqual(['light', 'dark'])
@@ -110,19 +65,16 @@ test.describe('«Вигляд» on the landing', () => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     await staticPage(page)
-    await choose(page, 'Темна')
+    await toggle(page).click()
     await expect(html(page)).toHaveAttribute('data-theme', 'dark')
     await page.reload()
     await expect(html(page)).toHaveAttribute('data-theme', 'dark')
-    await expect(choice(page, 'dark')).toHaveAttribute('aria-checked', 'true')
-    await expect(choice(page, 'system')).toHaveAttribute('aria-checked', 'false')
     await expect(toggle(page)).toHaveAttribute('data-choice', 'dark')
     expect(await rootBg(page)).toBe(NIGHT)
 
-    await choose(page, 'Світла')
+    await toggle(page).click()
     await page.reload()
     await expect(html(page)).toHaveAttribute('data-theme', 'light')
-    await expect(choice(page, 'light')).toHaveAttribute('aria-checked', 'true')
     expect(await rootBg(page)).toBe(DAY)
   })
 
@@ -191,22 +143,16 @@ test.describe('«Вигляд» on the landing', () => {
     await page.evaluate(() => localStorage.removeItem('liora:theme'))
   })
 
-  test('«Як у системі» removes the key and follows the system again', async ({ page }) => {
+  test('first visit follows the OS and only offers light and dark', async ({ page }) => {
     await page.goto('/')
     await staticPage(page)
-    await choose(page, 'Світла')
-    expect(await stored(page)).toBe('light')
-    await expect.poll(() => rootBg(page)).toBe(DAY)
-
-    await choose(page, 'Як у системі')
-    expect(await stored(page)).toBeNull()
     await expect(html(page)).not.toHaveAttribute('data-theme')
-    await expect(toggle(page)).toHaveAttribute('data-choice', 'system')
-    // The suite emulates a dark system (playwright.config.ts): the night again.
+    await expect(toggle(page)).toHaveAttribute('data-choice', 'dark')
+    await expect(page.locator('[data-theme-menu]')).toHaveCount(0)
     await expect.poll(() => rootBg(page)).toBe(NIGHT)
     expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([])
-    // The system changes: the page follows, nothing is written.
     await page.emulateMedia({ colorScheme: 'light' })
+    await expect(toggle(page)).toHaveAccessibleName('Вигляд: світла')
     await expect.poll(() => rootBg(page)).toBe(DAY)
     await expect.poll(() => themeColor(page)).toBe(DAY)
     expect(await stored(page)).toBeNull()
@@ -267,7 +213,7 @@ test.describe('the light theme without WebGL', () => {
     expect(problems).toEqual([])
 
     // The dark theme keeps its stills: the night's art is the rendered one.
-    await choose(page, 'Темна')
+    await toggle(page).click()
     await expect(face).toHaveCSS('filter', 'none')
     expect((await finalArt()).filter).toBe('none')
     await expect
@@ -275,7 +221,7 @@ test.describe('the light theme without WebGL', () => {
       .toMatch(/portrait(-mobile)?-still\.png/)
   })
 
-  test('axe finds no WCAG 2.2 AA violations on the light landing, with «Вигляд» open too', async ({ page }) => {
+  test('axe finds no WCAG 2.2 AA violations on the light landing, before and after switching to dark', async ({ page }) => {
     await page.goto('/')
     await staticPage(page)
     expect(await rootBg(page)).toBe(DAY)
@@ -293,11 +239,11 @@ test.describe('the light theme without WebGL', () => {
     }
     await run('the page')
     await toggle(page).click()
-    await expect(menu(page)).toBeVisible()
+    await expect(toggle(page)).toHaveAttribute('data-choice', 'dark')
     // Finite animations only (helpers.ts): a scroll-driven one (#mind) ends with the scroll, not with
     // time — its end is a percentage, not a number of ms — and would hold this wait for ever.
     await animationsDone(page)
-    await run('the menu open')
+    await run('after switching to dark')
   })
 })
 
