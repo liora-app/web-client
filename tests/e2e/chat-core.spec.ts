@@ -1597,6 +1597,17 @@ test.describe('state: chat', () => {
     expect(late.model).toEqual(stopped.model)
   })
 
+  test('cancelling voice input drops the stopped draft and ignores the late response', () => {
+    const sent = run(booted(), { type: 'chat/send', text: 'Привіт' })
+    const { id } = turnEffect(sent.effects)
+    const stopped = run(sent.model, { type: 'chat/stop', discardVoiceInput: true })
+    expect(stopped.effects).toEqual([{ type: 'abort', target: 'turn' }])
+    expect(chatOf(stopped.model).pending).toBeNull()
+    const late = run(stopped.model, { type: 'turn/outcome', id, now: NOW, outcome: { kind: 'done', text: 'Пізно', finishReason: 'stop', requestId: null } })
+    expect(late.model).toEqual(stopped.model)
+    expect(turnEffect(run(late.model, { type: 'chat/send', text: 'Нова репліка' }).effects).id).not.toBe(id)
+  })
+
   test('turn errors by §4.3: headers timeout, truncated, 413 block, 422, csrf twice, upstream', () => {
     const sent = run(booted(), { type: 'chat/send', text: 'Помилки' })
     const { id } = turnEffect(sent.effects)

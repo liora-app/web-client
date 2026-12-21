@@ -1,0 +1,14 @@
+{
+  "avatar": {
+    "file": "liora-performance-v8.glb",
+    "sha256": "N1mRhrt+mo5+CEjgUBT8fyrs4BHW4n7HxuEkd3bBDUw="
+  },
+  "voice": {
+    "file": "uk_UA-ukrainian_tts-medium.onnx",
+    "sha256": "eSBBmsX2/YtkUFIPJLUu1aMZy1PdAY+81xyeB5y6yE8="
+  },
+  "speech": {
+    "file": "uk-nano-v3.tar.gz",
+    "sha256": "SkWhEFy8ursp4TbU1cgcG2DAEgYZjS0V8UdBOkZU4aM="
+  }
+}

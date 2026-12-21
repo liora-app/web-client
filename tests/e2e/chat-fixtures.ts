@@ -605,6 +605,11 @@ export const test = base.extend<ChatFixtures>({
         const url = request.url()
         if (!/^https?:/.test(url)) return
         const origin = new URL(url).origin
+        // The local voice preview serves only versioned public binaries on loopback.
+        if (['http://127.0.0.1:4189', 'http://127.0.0.1:4173', 'http://localhost:4173'].includes(own) &&
+            origin === 'http://127.0.0.1:4192' &&
+            request.method() === 'GET' && !request.headers().cookie && !request.headers().authorization &&
+            /^\/avatar\/(?:uk-nano-v3\.tar\.gz|uk_UA-ukrainian_tts-medium\.onnx|liora-performance-v8\.glb)\?v=[\w%]+$/.test(url.slice(origin.length))) return
         if (origin !== own) foreign.add(origin)
       })
       await page.route('**/api/v1/**', (route) => api.handle(route))

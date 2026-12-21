@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://liora-web-sigma.vercel.app"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["Range"],
+    "ExposeHeaders": ["Content-Length", "ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]

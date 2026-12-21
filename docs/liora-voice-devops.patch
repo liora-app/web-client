@@ -1,0 +1,102 @@
+diff --git a/.github/workflows/deploy.yml b/.github/workflows/deploy.yml
+--- a/.github/workflows/deploy.yml
++++ b/.github/workflows/deploy.yml
+@@ -47,0 +48,3 @@ jobs:
++        env:
++          VITE_LIORA_VOICE: ${{ vars.LIORA_VOICE }}
++          VITE_LIORA_MODEL_ORIGIN: ${{ vars.LIORA_MODEL_ORIGIN }}
+@@ -48,0 +52,5 @@ jobs:
++          if [ "$VITE_LIORA_VOICE" = 1 ]; then
++            test -n "$VITE_LIORA_MODEL_ORIGIN"
++            git lfs pull --include="public/avatar/*.png"
++            node scripts/check-voice-assets.mjs
++          fi
+@@ -104,0 +113,3 @@ jobs:
++        env:
++          LIORA_VOICE: ${{ vars.LIORA_VOICE }}
++          LIORA_MODEL_ORIGIN: ${{ vars.LIORA_MODEL_ORIGIN }}
+diff --git a/deploy/package.py b/deploy/package.py
+index 2b77b4c..5348ffe 100644
+--- a/deploy/package.py
++++ b/deploy/package.py
+@@ -5,0 +6 @@ import json
++import os
+@@ -25,0 +27,30 @@ def safe_file(root, path):
++def voice_headers(config: dict, files: dict[str, bytes], origin: str) -> None:
++    if not re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+", origin):
++        raise ValueError("Set LIORA_MODEL_ORIGIN to a public HTTPS origin")
++    if any(name.endswith((".onnx", ".tar.gz", ".glb")) for name in files):
++        raise ValueError("Publish the large models separately")
++    workers = [name for name in files if re.fullmatch(r"public/assets/liora-tts\.worker-[\w-]+\.js", name)]
++    recognizers = [name for name in files if re.fullmatch(r"public/assets/uk-speech-[\w.-]+\.js", name)]
++    if len(workers) != 1 or len(recognizers) != 1 or origin.encode() not in files[workers[0]]:
++        raise ValueError("Voice assets or origin do not match the web build")
++    rules = config["headers"]
++    default = next(h["value"] for h in rules[0]["headers"] if h["key"] == "Content-Security-Policy")
++    connect = f"connect-src 'self' {origin}"
++    chat = (default.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")
++            .replace("img-src 'self'", "img-src 'self' blob:")
++            .replace("connect-src 'self'", connect + " blob:"))
++    for rule in rules:
++        if rule["source"] in {"/chat", "/chat/(.*)"}:
++            rule["headers"].extend([
++                {"key": "Content-Security-Policy", "value": chat},
++                {"key": "Permissions-Policy", "value": "camera=(), microphone=(self), "
++                 "on-device-speech-recognition=(self), geolocation=(), payment=(), usb=()"},
++            ])
++    for path, scripts in [(workers[0].removeprefix("public"), "'self' 'wasm-unsafe-eval'"),
++                          (recognizers[0].removeprefix("public"), "'unsafe-eval'")]:
++        rules.append({"source": path, "headers": [{
++            "key": "Content-Security-Policy",
++            "value": f"default-src 'none'; script-src {scripts}; {connect}",
++        }]})
++
++
+@@ -76 +107,3 @@ def build(server, web, out):
+-    digest = hashlib.sha256(CONFIG.read_bytes())
++    if os.getenv("LIORA_VOICE") == "1":
++        voice_headers(config, files, os.getenv("LIORA_MODEL_ORIGIN", ""))
++    digest = hashlib.sha256(json.dumps(config, sort_keys=True).encode())
+diff --git a/deploy/smoke.py b/deploy/smoke.py
+index 48faec4..6f05d82 100644
+--- a/deploy/smoke.py
++++ b/deploy/smoke.py
+@@ -39,0 +40,8 @@ def verify(root):
++        voice = path == "/chat/" and any(
++            rule["source"].startswith("/assets/uk-speech-") for rule in config["headers"]
++        )
++        microphone = "microphone=(self)" if voice else "microphone=()"
++        require(microphone in headers.get("Permissions-Policy", ""), "Unexpected microphone policy")
++        if voice:
++            require("'wasm-unsafe-eval'" in headers.get("Content-Security-Policy", ""),
++                    "Missing voice WebAssembly policy")
+diff --git a/deploy/test_package.py b/deploy/test_package.py
+index 693a036..c15e238 100644
+--- a/deploy/test_package.py
++++ b/deploy/test_package.py
+@@ -60,0 +61,25 @@ class Packaging(unittest.TestCase):
++    def test_voice_policies_are_scoped_to_chat_and_workers(self):
++        origin = "https://assets.example.org"
++        assets = self.web / "assets"
++        assets.mkdir()
++        (assets / "uk-speech-0.0.8.js").touch()
++        (assets / "liora-tts.worker-test.js").write_text(origin)
++        with patch.dict("os.environ", LIORA_VOICE="1", LIORA_MODEL_ORIGIN=origin):
++            self.build()
++        rules = json.loads((self.out / "vercel.json").read_bytes())["headers"]
++        headers = {rule["source"]: {h["key"]: h["value"] for h in rule["headers"]} for rule in rules}
++        self.assertIn("microphone=()", headers["/(.*)"]["Permissions-Policy"])
++        self.assertNotIn(origin, headers["/(.*)"]["Content-Security-Policy"])
++        for path in ("/chat", "/chat/(.*)"):
++            self.assertIn("microphone=(self)", headers[path]["Permissions-Policy"])
++            self.assertIn(origin, headers[path]["Content-Security-Policy"])
++            self.assertNotIn("'unsafe-eval'", headers[path]["Content-Security-Policy"])
++            self.assertEqual(headers[path]["Cache-Control"], "no-store")
++        self.assertIn("'wasm-unsafe-eval'", headers["/assets/liora-tts.worker-test.js"]["Content-Security-Policy"])
++
++    def test_voice_rejects_malformed_or_unrelated_origins(self):
++        for origin in ("", "http://localhost", "https://cdn.example.org; script-src *", "https://other.example.org"):
++            with self.subTest(origin=origin), patch.dict("os.environ", LIORA_VOICE="1", LIORA_MODEL_ORIGIN=origin):
++                with self.assertRaises(ValueError):
++                    self.build()
++

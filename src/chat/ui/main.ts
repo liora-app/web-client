@@ -22,6 +22,7 @@ import { initKeyboard } from './keyboard'
 import { createLeaveGuard } from './leave-guard'
 import { createView, type View } from './render'
 import { createStore } from './store'
+import { createLioraRoom } from './liora-room'
 import { shareWithPerson } from './share'
 
 // Landing and chat share one origin in production, previews and local builds.
@@ -53,6 +54,7 @@ const announcer = createAnnouncer(document.querySelector<HTMLElement>('[data-ann
 // synchronously, before the browser keeps the page for «Назад».
 const leave = createLeaveGuard({
   onPageHide() {
+    liora?.close()
     effects.pageHide()
     view.chat.transcript.dropStreamNow()
     announcer.clear()
@@ -65,7 +67,12 @@ const leave = createLeaveGuard({
 })
 
 let view: View
-const store = createStore(() => ({ render: view.render, run: effects.run, guard: leave.set }))
+let liora: ReturnType<typeof createLioraRoom> | null = null
+const store = createStore(() => ({
+  render(model, prev) { view.render(model, prev); liora?.update(model) },
+  run: effects.run,
+  guard: leave.set,
+}))
 const dispatch = (action: Action): void => store.dispatch(action)
 const effects = createEffects({
   api,
@@ -362,6 +369,13 @@ document.addEventListener('change', (event) => {
   if (input.dataset.act === 'revisit-toggle' && input.dataset.id) dispatch({ type: 'revisit/toggle', id: input.dataset.id })
 })
 
+if (import.meta.env.VITE_LIORA_VOICE === '1') {
+  const icon = document.querySelector<HTMLButtonElement>('[data-liora-open]')!
+  liora = createLioraRoom(store.model,
+    (text) => dispatch({ type: 'chat/send', text, now: Date.now() }),
+    () => dispatch({ type: 'chat/stop', discardVoiceInput: true }))
+  icon.disabled = false
+}
 store.start()
 dispatch({ type: 'boot', search: window.location.search })
 initMascots()

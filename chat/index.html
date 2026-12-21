@@ -453,7 +453,7 @@
                   </button>
                 </div>
                 <textarea class="composer__input" id="composer-input" rows="1" autocomplete="off" placeholder="Пишіть, як думаєте…" aria-describedby="composer-note"></textarea>
-                <div class="composer__presence" data-composer-presence aria-hidden="true"></div>
+                <button class="composer__presence" type="button" data-composer-presence data-liora-open aria-label="Розмовляти з Liora" aria-haspopup="dialog" aria-controls="liora-room" disabled></button>
                 <button class="composer__send" type="button" aria-label="Надіслати" aria-disabled="true" data-el="composer-send">
                   <svg class="composer__arrow" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9" /></svg>
                   <svg class="composer__stop" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="6" y="6" width="8" height="8" rx="1.5" /></svg>
@@ -847,6 +847,62 @@
         </div>
       </div>
     </main>
+
+    <dialog class="liora-room" id="liora-room" aria-label="Голосова кімната Liora">
+      <a class="brand liora-room__brand" href="/" data-chat-home data-act="leave-home" aria-label="Liora — на головну">
+        <span class="brand__mark" data-mascot aria-hidden="true"></span><span class="brand__name">Liora</span>
+      </a>
+      <div class="liora-room__settings" role="group" aria-label="Налаштування кімнати">
+        <button type="button" data-liora-sound aria-label="Озвучення відповідей" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3z"/>
+            <path class="enabled" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+            <path class="disabled" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+        <button type="button" data-liora-motion aria-label="Анімації кімнати" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="enabled" d="M8 5v14m8-14v14" stroke-width="3"/>
+            <path class="disabled" d="M7 5v14l11-7z" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="liora-room__viewport">
+        <div class="liora-room__stage" data-liora-stage aria-hidden="true">
+          <img src="/mascot/liora-light.png" alt="" loading="lazy" />
+        </div>
+        <p class="liora-room__scene-status" data-liora-scene-status role="status"></p>
+      </div>
+
+      <footer class="liora-room__deck">
+        <p class="liora-room__status" data-liora-status role="status"></p>
+        <div class="liora-room__controls" role="group" aria-label="Керування розмовою">
+          <button class="liora-room__close" type="button" data-liora-close aria-label="Вийти до чату" title="Вийти до чату">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M10.5 7V5.5A2.5 2.5 0 0 1 13 3h5.25a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1-2.5 2.5H13a2.5 2.5 0 0 1-2.5-2.5V17M15.5 12H3m4.5-4.5L3 12l4.5 4.5"/>
+            </svg>
+          </button>
+          <button class="liora-room__mic" type="button" data-liora-mic aria-pressed="false" title="Мікрофон" autofocus>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <g class="liora-room__record"><rect x="8.5" y="2" width="7" height="12.5" rx="3.5" fill="currentColor" stroke="none"/><path d="M5 10.8a7 7 0 0 0 14 0M12 18v3.5m-3 0h6"/></g>
+              <rect class="liora-room__stop" x="5" y="5" width="14" height="14" rx="3.5" fill="currentColor" stroke="none"/>
+            </svg>
+            <span class="visually-hidden" data-liora-mic-label>Мікрофон</span>
+          </button>
+          <button class="liora-room__keyboard" type="button" data-liora-keyboard aria-controls="liora-text" aria-expanded="false" aria-label="Написати повідомлення" title="Написати повідомлення">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="1.75" y="5" width="20.5" height="14" rx="3.5"/>
+              <path d="M5.8 9h.1m4 0h.1m4 0h.1m4 0h.1M5.8 12.1h.1m4 0h.1m4 0h.1m4 0h.1M8.5 15.3h7"/>
+            </svg>
+          </button>
+        </div>
+        <form class="liora-room__text" id="liora-text" hidden>
+          <input aria-label="Написати Liora" placeholder="Що скажемо Liora?" autocomplete="off" maxlength="4000" />
+          <button type="submit">Надіслати</button>
+        </form>
+      </footer>
+    </dialog>
 
     <!-- One polite live region for the whole page (spec §5.7): at most two updates a turn. -->
     <div class="visually-hidden" role="status" aria-live="polite" data-announcer></div>

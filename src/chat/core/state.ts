@@ -473,7 +473,7 @@ export type Action =
   | Readonly<{ type: 'chat/send'; text: string; now?: number }>
   | Readonly<{ type: 'chat/resend' }>
   | Readonly<{ type: 'chat/edit' }>
-  | Readonly<{ type: 'chat/stop' }>
+  | Readonly<{ type: 'chat/stop'; discardVoiceInput?: boolean }>
   | Readonly<{ type: 'chat/start-free' }>
   | Readonly<{ type: 'chat/summarize' }>
   | Readonly<{ type: 'chat/new' }>
@@ -2002,7 +2002,7 @@ function step(model: Model, action: Action): Step {
       const t = state.turn
       if (t.p !== 'waiting' && t.p !== 'streaming' && t.p !== 'busy-wait') return [model, NONE]
       // I3: the partial answer goes; whatever this turn still reports carries a stale id.
-      const pending = state.pending === null ? null : { ...state.pending, status: 'stopped' as const, error: null }
+      const pending = state.pending === null || action.discardVoiceInput ? null : { ...state.pending, status: 'stopped' as const, error: null }
       return withState(model, { ...state, turn: IDLE, pending }, [{ type: 'abort', target: 'turn' }])
     }
     case 'chat/start-free': {

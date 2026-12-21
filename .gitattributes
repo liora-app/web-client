@@ -17,3 +17,10 @@
 *.docx binary
 *.xlsx binary
 *.zip  binary
+
+# The voice preview needs only the current rig and public inference assets.
+public/avatar/*.glb filter=lfs diff=lfs merge=lfs -text
+public/avatar/*.png filter=lfs diff=lfs merge=lfs -text
+public/avatar/*.onnx filter=lfs diff=lfs merge=lfs -text
+public/avatar/*.tar.gz filter=lfs diff=lfs merge=lfs -text
+art/avatar/*.blend filter=lfs diff=lfs merge=lfs -text

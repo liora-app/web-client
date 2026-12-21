@@ -1,0 +1,247 @@
+.composer__presence[data-liora-open] {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+.composer__presence[data-liora-open]:not(:disabled) { pointer-events: auto; cursor: pointer; }
+
+/* The actual stage occupies its own grid row. Captions, keyboard and safe areas
+   take real space: the WebGL camera never has to guess what the controls cover. */
+.liora-room {
+  --room-ink: #163b35;
+  --room-muted: #486059;
+  --room-paper: #faeee6;
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  width: 100dvw;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--room-ink);
+  background: var(--room-paper);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color-scheme: light;
+}
+html:has(.liora-room[open]) { overflow: hidden; scrollbar-gutter: auto; }
+.liora-room[open] {
+  display: grid;
+  grid-template-areas: 'stage' 'deck';
+  grid-template-rows: minmax(5rem, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.liora-room [hidden] { display: none !important; }
+.liora-room::backdrop { background: #142d28; }
+.liora-room .liora-room__brand {
+  position: absolute;
+  z-index: 4;
+  pointer-events: auto;
+  top: max(clamp(.65rem, 2.2vh, 1.6rem), env(safe-area-inset-top));
+  left: max(clamp(.9rem, 3vw, 3.25rem), env(safe-area-inset-left));
+  gap: .4rem;
+  margin: 0;
+  padding: 0;
+  border-radius: .75rem;
+  color: var(--room-ink);
+  font-size: clamp(1.6rem, min(4vh, 6.5vw), 2.05rem);
+}
+.liora-room__brand .brand__name {
+  position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; white-space: nowrap;
+}
+.liora-room__brand .brand__mark { width: clamp(2.95rem, min(8vh, 12vw), 4.1rem); height: auto; aspect-ratio: 1; }
+.liora-room__viewport { grid-area: stage; position: relative; isolation: isolate; min-width: 0; min-height: 0; overflow: hidden; background: #f1ddd3; container-type: size; }
+.liora-room__stage {
+  position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(ellipse at 48% 66%, #fff 0%, #f6f5f3 85%, #eeeae4 100%);
+}
+.liora-room[open] .liora-room__stage:has(canvas) {
+  --plate-width: clamp(100%, 206cqh, 139cqw);
+  --plate-height: 100%;
+  --rug-radius: 24.2%;
+  --lamp-x: 20.2%;
+  background: #f1ddd3 url('/avatar/liora-studio.png') 50% 87% / var(--plate-width) var(--plate-height) no-repeat;
+}
+/* Keep the nap, lamp and plaster registered to the same plate as the cat. */
+.liora-room[open] .liora-room__stage:has(canvas)::before,
+.liora-room[open] .liora-room__stage:has(canvas)::after {
+  content: '';
+  position: absolute;
+  width: var(--plate-width);
+  height: var(--plate-height);
+  top: 87%;
+  left: 50%;
+  transform: translate(-50%, -87%);
+  pointer-events: none;
+}
+.liora-room[open] .liora-room__stage:has(canvas)::before {
+  background:
+    radial-gradient(ellipse 10% 18% at var(--lamp-x) 58%, #ffebaa80, transparent),
+    radial-gradient(ellipse 73% 85% at 50% 42%, transparent 52%, #6b341318),
+    url('/avatar/studio-grain.svg');
+  opacity: .045;
+}
+.liora-room[open] .liora-room__stage:has(canvas)::after {
+  background: url('/avatar/studio-boucle.svg') 50% 87% / 5rem 2rem repeat;
+  mask-image: radial-gradient(ellipse var(--rug-radius) 7.6% at 50% 88%, #000 35%, #000b 80%, transparent);
+  opacity: .28;
+}
+@container (aspect-ratio > 11/4) {
+  .liora-room[open] .liora-room__stage:has(canvas) {
+    background-image: radial-gradient(ellipse 14% 36% at 7% 9%, #faeee6, transparent), url('/avatar/liora-studio.png');
+  }
+}
+@container (aspect-ratio < 5/4) {
+  .liora-room[open] .liora-room__stage:has(canvas) {
+    --lamp-x: 5%;
+    --rug-radius: 48%;
+    --plate-width: 100%;
+    --plate-height: max(100%, 107cqw);
+    background-image: url('/avatar/liora-studio-portrait.png');
+  }
+}
+.liora-room__viewport::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: min(4%, 2.5rem);
+  background: linear-gradient(transparent, var(--room-paper));
+  pointer-events: none;
+}
+.liora-room__stage img { position: absolute; width: min(13rem, 45vw, 55vh); height: auto; }
+.liora-room__stage canvas { position: absolute; z-index: 1; inset: 0; display: block; width: 100%; height: 100%; }
+.liora-room__stage:has(canvas) img { display: none; }
+.liora-room__stage canvas:focus-visible { outline: 2px solid var(--room-ink); outline-offset: -3px; }
+.liora-room__scene-status {
+  z-index: 2;
+  position: absolute; inset-inline: 1rem; bottom: .7rem; margin: 0 auto; width: fit-content; max-width: calc(100% - 2rem);
+  padding: .22rem .65rem; border-radius: .4rem; background: var(--room-paper); color: var(--room-muted);
+  font-size: .79rem; line-height: 1.35; text-align: center; pointer-events: none;
+}
+.liora-room__scene-status:empty { display: none; }
+.liora-room__settings {
+  position: absolute;
+  z-index: 4;
+  top: max(clamp(.65rem, 2.2vh, 1.6rem), env(safe-area-inset-top));
+  right: max(clamp(.9rem, 3vw, 3.25rem), env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  min-height: clamp(2.95rem, min(8vh, 12vw), 4.1rem);
+  gap: .55rem;
+}
+.liora-room__settings button {
+  display: grid; place-items: center;
+  width: 2.75rem; height: 2.75rem; padding: 0;
+  color: var(--room-ink); background: #fffbf4ed; border-radius: 50%;
+  border: 1px solid #49312122; box-shadow: 0 3px 12px #3725170e;
+}
+.liora-room__settings button:hover { background: white; }
+.liora-room__settings button[aria-pressed="false"] { background: #e1ebe1; }
+.liora-room__settings svg { width: 1.25rem; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.liora-room__settings [aria-pressed="false"] .enabled,
+.liora-room__settings [aria-pressed="true"] .disabled { display: none; }
+.liora-room__deck {
+  grid-area: deck;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: clamp(.65rem, 1.7vh, 1.05rem);
+  padding: .35rem max(1rem, env(safe-area-inset-left), env(safe-area-inset-right))
+    max(clamp(1rem, 3.2vh, 2.25rem), env(safe-area-inset-bottom));
+  background: var(--room-paper);
+}
+.liora-room__status {
+  margin: 0; max-width: 64ch; color: var(--room-muted); text-align: center;
+  text-wrap: balance; font-size: .85rem; line-height: 1.4;
+}
+.liora-room button, .liora-room input { font: inherit; }
+.liora-room button { cursor: pointer; touch-action: manipulation; }
+.liora-room__controls {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3.5vw, 1.55rem);
+}
+.liora-room__controls button {
+  display: grid;
+  place-items: center;
+  width: clamp(3rem, 6.5vh, 3.5rem);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid #293d321c;
+  border-radius: 50%;
+  background: #fffefa;
+  color: #35504a;
+  box-shadow: 0 3px 8px #37251709, 0 8px 18px #3725170a;
+}
+.liora-room__controls svg {
+  width: 46%; height: 46%; stroke: currentColor; stroke-width: 1.65;
+  fill: none; stroke-linecap: round; stroke-linejoin: round;
+}
+.liora-room__controls .liora-room__close { color: #75384b; }
+.liora-room__controls .liora-room__mic {
+  width: clamp(4rem, 8.6vh, 4.7rem);
+  background: linear-gradient(155deg, #286054, #113f37);
+  color: #fffefa;
+  box-shadow: inset 0 1px 1px #ffffff40, 0 0 0 5px #1b564817, 0 8px 20px #143c3329;
+}
+.liora-room__mic[aria-pressed='false'] .liora-room__stop,
+.liora-room__mic[aria-pressed='true'] .liora-room__record { display: none; }
+.liora-room__controls .liora-room__mic[aria-pressed='true'] {
+  background: #812f47;
+  box-shadow: inset 0 1px 1px #ffffff40, 0 0 0 5px #812f471a, 0 8px 20px #812f4726;
+}
+.liora-room__keyboard[aria-expanded='true'] { color: var(--room-ink); background: #dce9e2; }
+.liora-room__text {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  width: min(100%, 30rem);
+  padding: .25rem;
+  border: 1px solid #bac6bf;
+  border-radius: 1.75rem;
+  background: #fffefa;
+}
+.liora-room__text input {
+  flex: 1; min-width: 0; min-height: 2.75rem; padding: .35rem .9rem;
+  border: none; border-radius: 2rem; background: transparent; color: var(--room-ink);
+}
+.liora-room__text button {
+  padding: .45rem .9rem; min-height: 2.75rem; border: 0; border-radius: 2rem;
+  background: var(--room-ink); color: white; font-size: .9rem;
+}
+.liora-room button:disabled { cursor: default; background: #e0e4da; box-shadow: none; color: #495b52; }
+.liora-room :is(button, input, .brand):focus-visible { outline: 2px solid #17574a; outline-offset: 3px; }
+.liora-room__text input:focus-visible { outline-offset: -2px; }
+@media (max-width: 23rem) {
+  .liora-room__text input { padding-inline: .55rem; }
+  .liora-room__text button { padding-inline: .65rem; }
+}
+@media (hover: hover) {
+  .liora-room__controls .liora-room__close:hover { background: #f8e8e9; }
+  .liora-room__controls .liora-room__keyboard:hover { background: #e3ede7; }
+  .liora-room__controls .liora-room__mic:not(:disabled):hover { filter: brightness(1.11); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='on'] .liora-room__controls button {
+    transition: transform .18s ease, background-color .18s ease, filter .18s ease;
+  }
+  html[data-motion='on'] .liora-room__controls button:not(:disabled):active { transform: scale(.94); }
+}
+@media (max-height: 31rem) {
+  .liora-room__deck { padding-block: .2rem max(.55rem, env(safe-area-inset-bottom)); gap: .45rem; }
+  .liora-room__controls button { width: 2.75rem; }
+  .liora-room__controls .liora-room__mic { width: 3.25rem; }
+  .liora-room__status, .liora-room__scene-status { font-size: .76rem; }
+}
+@media (forced-colors: active) {
+  .liora-room button { border: 1px solid ButtonText; }
+  .liora-room .liora-room__mic[aria-pressed='true'], .liora-room .liora-room__keyboard[aria-expanded='true'] { border: 3px solid Highlight; }
+}

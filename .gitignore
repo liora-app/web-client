@@ -32,6 +32,13 @@ tmp/
 .tmp/
 
 # ---- Dependencies & build output (Vite + TypeScript, ADR-006) ----
+public/avatar/*.onnx
+public/avatar/*.tar.gz
+public/avatar/*.glb
+!public/avatar/liora-performance-v8.glb
+!public/avatar/uk-nano-v3.tar.gz
+!public/avatar/uk_UA-ukrainian_tts-medium.onnx
+art/avatar/*.blend[0-9]*
 node_modules/
 dist/
 coverage/
